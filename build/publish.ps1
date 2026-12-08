@@ -3,7 +3,7 @@
   Builds the portable release zip. Used by the release workflow and for local testing.
 .EXAMPLE
   ./build/publish.ps1 -Version 0.0.1
-  # -> artifacts/SuperSearch-0.0.1-win-x64.zip and artifacts/SHA256SUMS.txt
+  # -> artifacts/SuperSearch-win-x64.zip and artifacts/SHA256SUMS.txt
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Version,
@@ -14,7 +14,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $root 'artifacts'
 $stage = Join-Path $artifacts "SuperSearch-$Version-$Runtime"
-$zip = Join-Path $artifacts "SuperSearch-$Version-$Runtime.zip"
+# Stable asset name, so https://github.com/<repo>/releases/latest/download/SuperSearch-win-x64.zip always works.
+$zip = Join-Path $artifacts "SuperSearch-$Runtime.zip"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3 (got '$Version')." }
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }

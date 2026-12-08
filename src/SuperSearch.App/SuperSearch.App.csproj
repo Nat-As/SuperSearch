@@ -8,7 +8,14 @@
     <AssemblyName>SuperSearch</AssemblyName>
     <RootNamespace>SuperSearch.App</RootNamespace>
     <ApplicationManifest>..\app.manifest</ApplicationManifest>
+    <!-- Generated from src/icon.png by tools/make-icon.cs. -->
+    <ApplicationIcon>Assets\SuperSearch.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SuperSearch.ico" />
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\SuperSearch.Core\SuperSearch.Core.csproj" />

@@ -35,6 +35,18 @@ public class StandaloneTests
         Assert.Equal(@"..\app.manifest", csproj.Descendants("ApplicationManifest").Single().Value);
     }
 
+    [Theory]
+    [InlineData("SuperSearch.App")]
+    [InlineData("SuperSearch.Cli")]
+    public void Both_programs_carry_the_app_icon(string project)
+    {
+        var folder = Path.Combine(RepoRoot(), "src", project);
+        var icon = XDocument.Load(Path.Combine(folder, project + ".csproj")).Descendants("ApplicationIcon").Single().Value;
+        var bytes = File.ReadAllBytes(Path.GetFullPath(Path.Combine(folder, icon)));
+        Assert.Equal([0, 0, 1, 0], bytes[..4]); // ICO header
+        Assert.True(BitConverter.ToInt16(bytes, 4) >= 8, "the icon should contain sizes from 16 to 256 px");
+    }
+
     [Fact]
     public void Release_build_is_self_contained_single_file()
     {

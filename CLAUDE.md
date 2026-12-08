@@ -58,7 +58,7 @@ don't filter afterwards). No other code makes its own exclusion decisions. See "
 ### R4. README is for users only
 `README.md` contains **download, install, and usage instructions with screenshots**, and nothing about how
 the tool works internally. Design/internals belong here in `CLAUDE.md` and in `docs/`. Keep it short and
-task-oriented. Screenshots live in `docs/screenshots/` and must not show real company data or paths.
+task-oriented. Screenshots live in `docs/screenshots/` and must not show real company data or paths. Layout (user decision): logo + title, then the build/downloads/latest-version badges (shields.io, `style=flat`), then **Download** (direct link to the latest zip), then the rest.
 
 ### R5. Licensing
 MIT (decided by the user; this supersedes an earlier GPL-3.0 plan). Only add dependencies that can be
@@ -91,7 +91,7 @@ One-time exception (decided by the user): the unreleased 0.0.2 was renumbered ba
 |---|---|
 | Runtime | **.NET 10 (LTS)**, `net10.0-windows`, `win-x64`, self-contained. SDK pinned loosely by `global.json` (10.0.x). |
 | GUI | **WPF** with the built-in Fluent theme (`ThemeMode.System`, follows light/dark; `WPF0001` suppressed in `App.xaml.cs`). Plain code-behind + small view models (`ViewModels.cs`); no MVVM library. The window polls `ScanSession` every 250 ms; the engine raises no UI events. |
-| Packaging | `build/publish.ps1 -Version x.y.z` (used by CI and locally): single-file, self-contained, compressed, **ReadyToRun kept** (≈ +12 MB, but ≈150 ms faster start and ≈0.8 s faster on a 20k-file run). Zip = `SuperSearch.exe` (GUI) + `SuperSearch.Cli.exe` + `SuperSearch.settings\` (enables portable settings) + `LICENSE.txt` + `THIRD-PARTY-NOTICES.md`. v0.0.1 zip ≈ 100 MB. No trimming (WPF). OCR binaries will be added alongside in v0.1. |
+| Packaging | `build/publish.ps1 -Version x.y.z` (used by CI and locally): single-file, self-contained, compressed, **ReadyToRun kept** (≈ +12 MB, but ≈150 ms faster start and ≈0.8 s faster on a 20k-file run). Zip = `SuperSearch.exe` (GUI) + `SuperSearch.Cli.exe` + `SuperSearch.settings\` (enables portable settings) + `LICENSE.txt` + `THIRD-PARTY-NOTICES.md`. Release asset name is **stable** (`SuperSearch-win-x64.zip`, no version) so README can link `releases/latest/download/SuperSearch-win-x64.zip`; never rename it. Zip ≈ 100 MB. No trimming (WPF). OCR binaries will be added alongside in v0.1. |
 | Local tooling | .NET SDK only (`winget install Microsoft.DotNet.SDK.10`). **Visual Studio is not required.** VS Code or any editor works. |
 | CLI | Separate console exe `SuperSearch.Cli.exe` (a WinExe cannot block a console properly). Accepts relative paths; `--profile` loads the GUI's settings JSON. |
 | Tests | xUnit; `tests/SuperSearch.Core.Tests/Fixtures.cs` builds docx/xlsx/pptx/odt/pdf/png fixtures at test time. |
@@ -246,6 +246,8 @@ SuperSearch/
   tests/SuperSearch.Core.Tests/
   build/publish.ps1            release zip + SHA256SUMS.txt into artifacts/
   tools/make-demo.cs           synthetic demo/benchmark tree (dotnet run tools/make-demo.cs -- demo 20000)
+  tools/make-icon.cs           src/icon.png (source art, 1024 px) -> src/SuperSearch.App/Assets/SuperSearch.ico (16-256 px;
+                               DIB below 256, PNG at 256), Assets/logo.png (window header) and docs/logo.png (README)
   docs/screenshots/            README images (generated, see below)
   docs/release-notes/vX.Y.Z.md read by release.yml; must exist before tagging
   .github/workflows/           ci.yml, release.yml
@@ -294,7 +296,7 @@ Baseline (v0.0.1, 20 logical cores, SSD): 20,010 files / 253 MB in ≈4.4 s (≈
 2. Commit and push `main` (only when the user asks), wait for CI to pass.
 3. Tag `vX.Y.Z` and push the tag (only when the user asks). `release.yml` tests, builds the zip with
    `build/publish.ps1`, and runs `gh release create` with the zip + `SHA256SUMS.txt` (permissions: `contents: write`
-   only; uses the built-in token, no secrets). Not marked pre-release, so README's `releases/latest` link works.
+   only; uses the built-in token, no secrets). Not marked pre-release, so README's `releases/latest` links and the shields.io badges (build, downloads, latest version) work.
 
 - Pin third-party actions by commit SHA (currently only `actions/setup-dotnet` v6.1.0).
 - Releases are unsigned until code signing is arranged; README's install section tells users how to handle the
@@ -303,6 +305,11 @@ Baseline (v0.0.1, 20 logical cores, SSD): 20,010 files / 253 MB in ≈4.4 s (≈
 ## Plan / milestones
 
 Do these in order. Each milestone ends green (build + tests) and is committed only when the user asks.
+
+### Releases
+
+- v0.0.1 (2026-12-08): first public release.
+- v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
 
 ### Status at v0.0.1 (2026-12-08, first public release)
 

@@ -7,6 +7,7 @@
     <AssemblyName>SuperSearch.Cli</AssemblyName>
     <RootNamespace>SuperSearch.Cli</RootNamespace>
     <ApplicationManifest>..\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\SuperSearch.App\Assets\SuperSearch.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

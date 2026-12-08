@@ -1,18 +1,25 @@
-# SuperSearch
+# <img src="docs/logo.png" width="40" alt=""> SuperSearch
+
+[![Build](https://img.shields.io/github/actions/workflow/status/Nat-As/SuperSearch/ci.yml?branch=main&style=flat&label=build)](https://github.com/Nat-As/SuperSearch/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/Nat-As/SuperSearch/total?style=flat&label=downloads)](https://github.com/Nat-As/SuperSearch/releases)
+[![Latest version](https://img.shields.io/github/v/release/Nat-As/SuperSearch?style=flat&label=latest)](https://github.com/Nat-As/SuperSearch/releases/latest)
+
+## Download
+
+**[⬇ Download SuperSearch for Windows (64-bit)](https://github.com/Nat-As/SuperSearch/releases/latest/download/SuperSearch-win-x64.zip)**:
+always the latest version. See [what's new](https://github.com/Nat-As/SuperSearch/releases/latest)
+or [all versions](https://github.com/Nat-As/SuperSearch/releases).
+
+Requirements: Windows 10 or 11 (64-bit). SuperSearch is standalone: there is no installer, nothing else to
+install, and it never needs administrator rights.
+
+## What it does
 
 Find every file that contains a word or phrase: in Word, Excel, PowerPoint, PDF, text and
 OpenDocument files, across whole folders and drives. SuperSearch only reads your files; it never
 changes, moves or deletes anything.
 
 ![SuperSearch showing search results](docs/screenshots/2-results.png)
-
-## Download
-
-1. Go to the [latest release](https://github.com/Nat-As/SuperSearch/releases/latest).
-2. Under **Assets**, download `SuperSearch-<version>-win-x64.zip`.
-
-Requirements: Windows 10 or 11 (64-bit). SuperSearch is standalone: there is no installer, nothing else to
-install, and it never needs administrator rights.
 
 ## Install
 
@@ -25,7 +32,7 @@ install, and it never needs administrator rights.
 To check that your download is genuine, compare its SHA-256 with `SHA256SUMS.txt` on the release page:
 
 ```powershell
-Get-FileHash .\SuperSearch-<version>-win-x64.zip -Algorithm SHA256
+Get-FileHash .\SuperSearch-win-x64.zip -Algorithm SHA256
 ```
 
 To uninstall, delete the folder. SuperSearch keeps its settings in the `SuperSearch.settings`
@@ -108,7 +115,7 @@ Rules can use environment variables such as `%USERPROFILE%`. Type a folder into 
 whether it would be searched, and which rule excludes it. **Export…** and **Import…** let you share a
 blacklist with colleagues.
 
-## What it searches (version 0.0.1)
+## What it searches
 
 | Searched | Listed under "Not searched" for now |
 |---|---|

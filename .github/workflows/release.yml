@@ -52,6 +52,6 @@ jobs:
           $version = $env:TAG.TrimStart('v')
           $notes = "docs/release-notes/$env:TAG.md"
           if (-not (Test-Path $notes)) { throw "Missing $notes" }
-          gh release create $env:TAG "artifacts/SuperSearch-$version-win-x64.zip" artifacts/SHA256SUMS.txt `
+          gh release create $env:TAG "artifacts/SuperSearch-win-x64.zip" artifacts/SHA256SUMS.txt `
             --repo $env:GITHUB_REPOSITORY --title "SuperSearch $version" --notes-file $notes --verify-tag
           if ($LASTEXITCODE -ne 0) { exit 1 }

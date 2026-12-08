@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         }
 
         Title = $"SuperSearch {AppVersion}";
+        VersionText.Text = "v" + AppVersion;
         UpdateTabHeaders();
         RenderTallies(null);
         Loaded += async (_, _) =>

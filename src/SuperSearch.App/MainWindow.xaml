@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:SuperSearch.App"
         Title="SuperSearch" Width="1240" Height="800" MinWidth="960" MinHeight="600"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Icon="Assets/SuperSearch.ico">
     <Grid Margin="16,8,16,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -17,6 +17,11 @@
 
         <!-- ============ Left: the three steps ============ -->
         <DockPanel Grid.Column="0">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,2,0,4">
+                <Image Source="Assets/logo.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="SuperSearch" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.6" VerticalAlignment="Center" Margin="8,6,0,0" />
+            </StackPanel>
             <!-- Step 3 is pinned to the bottom so Start is always visible. -->
             <StackPanel DockPanel.Dock="Bottom" Margin="0,0,8,0">
                 <TextBlock Style="{StaticResource StepHeader}" Text="3   Search" />
