@@ -46,3 +46,8 @@ T:Windows.Storage.StorageFile;R1: WinRT file APIs can write; scanned files go th
 T:Windows.Storage.StorageFolder;R1: WinRT folder APIs can create/delete
 T:Windows.Storage.FileIO;R1: WinRT FileIO writes files
 T:Windows.Storage.PathIO;R1: WinRT PathIO writes files
+M:OpenMcdf.Storage.CreateStorage(System.String);R1: never create entries in a searched file
+M:OpenMcdf.Storage.CreateStream(System.String);R1: never create entries in a searched file
+M:OpenMcdf.Storage.Delete(System.String);R1: never delete entries in a searched file
+M:OpenMcdf.RootStorage.Commit;R1: never write a searched file
+M:OpenMcdf.RootStorage.Flush;R1: never write a searched file

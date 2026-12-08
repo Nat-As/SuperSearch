@@ -2,6 +2,26 @@
 
 Short records of decisions that are easy to get wrong later. Newest first.
 
+## 2026-12-08: Own email reader instead of MsgReader (v0.4.0)
+
+**Decision.** `.msg` and `.eml` are read by SuperSearch's own code in `src/SuperSearch.Core/Mail/`:
+- `OutlookMessage`: reads [MS-OXMSG] on top of OpenMcdf (MPL-2.0), read-only. It takes the subject, the plain,
+  HTML and compressed-RTF bodies, ANSI strings in the message code page, and attachments by value, embedded
+  messages (method 5) and packaged OLE objects (`Package`, `\x01Ole10Native`, `CONTENTS`).
+- `CompressedRtf`: [MS-OXRTFCP] LZFu/MELA. Tested against the specification's two worked examples.
+- `RtfText`: RTF to text. It skips tables, pictures and ignorable destinations, which also drops the HTML tags
+  of HTML-in-RTF bodies.
+- `MimeMessage`: a forgiving MIME reader covering folded and RFC 2047 headers, RFC 2231 parameters, multipart,
+  base64, quoted-printable, charsets and message/rfc822.
+
+**Why.** MsgReader pulled in Microsoft.Maui.Graphics, which dragged the whole Windows App SDK (WinUI,
+WebView2, Win2D, ML, MSIX tooling) into the build. That broke single-file publishing and needed a pinned
+14-package exclusion list. It also brought UTF.Unknown (MPL-1.1) and RtfPipe. The own reader needs only
+OpenMcdf, reads only what searching needs, and has no write paths. OpenMcdf's create and delete methods are
+banned in `BannedSymbols.txt`.
+
+**Not covered** (reported, not silently skipped): S/MIME-encrypted content, TNEF (`winmail.dat`) internals,
+uuencoded attachments in plain-text bodies, and `.pst`/`.ost` (issue #1).
 ## 2026-12-08: Tesseract as an optional second OCR engine (v0.3.0)
 
 **Decision.** If Tesseract is installed (per user via `winget install UB-Mannheim.TesseractOCR`, or for all

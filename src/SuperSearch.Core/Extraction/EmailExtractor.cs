@@ -1,16 +1,16 @@
 using System.Text;
+using SuperSearch.Core.Mail;
 using SuperSearch.Core.Matching;
-using MimeMessage = MsgReader.Mime.Message;
-using OutlookMessage = MsgReader.Outlook.Storage.Message;
 
 namespace SuperSearch.Core.Extraction;
 
 /// <summary>
-/// Searches emails: Outlook <c>.msg</c> (and <c>.oft</c> templates) and internet mail <c>.eml</c>.
-/// Order: subject, body (plain text, or HTML converted to text), then every attachment through the
-/// normal pipeline (documents, PDFs, text, pictures with OCR, attached emails, ...), all in memory.
-/// Sender and recipient addresses are not searched (they are not content, and would match everything
-/// sent by or to a person whose name is a search term).
+/// Searches emails: Outlook <c>.msg</c> (and <c>.oft</c> templates) and internet mail <c>.eml</c>, with
+/// SuperSearch's own readers (<see cref="OutlookMessage"/>, <see cref="MimeMessage"/>).
+/// Order: subject, body (plain text; else HTML converted to text; else compressed RTF converted to text),
+/// then every attachment through the normal pipeline (documents, PDFs, text, pictures with OCR, attached
+/// emails, ...), all in memory. Sender and recipient addresses are not searched (they are not content, and
+/// would match everything sent by or to a person whose name is a search term).
 /// </summary>
 public static class EmailExtractor
 {
@@ -31,7 +31,8 @@ public static class EmailExtractor
 
         var start = Encoding.ASCII.GetString(head[..Math.Min(head.Length, 2048)]);
         var headers = MimeHeaders.Count(h => start.Contains(h, StringComparison.OrdinalIgnoreCase));
-        return headers >= 3 && start.Contains("MIME-Version:", StringComparison.OrdinalIgnoreCase);
+        return headers >= 3 && start.Contains("MIME-Version:", StringComparison.OrdinalIgnoreCase)
+               || headers >= 1 && start.Contains("Content-Type: multipart/signed", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>True when an OLE compound file contains the property streams of an Outlook message.</summary>
@@ -46,8 +47,16 @@ public static class EmailExtractor
 
     public static void SearchMsg(Stream stream, SearchContext ctx, int depth)
     {
-        stream.Position = 0;
-        using var message = new OutlookMessage(stream, FileAccess.Read, true);
+        OutlookMessage message;
+        try
+        {
+            message = OutlookMessage.Read(stream);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or FormatException or ArgumentException or KeyNotFoundException)
+        {
+            throw new ExtractionException("Outlook message could not be read (damaged or not a message)");
+        }
+
         SearchMsg(message, ctx, depth);
     }
 
@@ -64,33 +73,43 @@ public static class EmailExtractor
             body = HtmlText.ToText(message.BodyHtml);
         }
 
+        if (string.IsNullOrWhiteSpace(body) && message.BodyRtfCompressed is { } rtf)
+        {
+            try
+            {
+                body = RtfText.ToText(CompressedRtf.Decompress(rtf));
+            }
+            catch (InvalidDataException)
+            {
+                ctx.Note("the message's rich-text body could not be read");
+            }
+        }
+
         if (ctx.Search(body, "Email body"))
         {
             return;
         }
 
-        foreach (var item in message.Attachments)
+        foreach (var attachment in message.Attachments)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
-            switch (item)
+            if (attachment.Message is { } attached)
             {
-                case MsgReader.Outlook.Storage.Attachment attachment when !attachment.IsContactPhoto:
-                    SearchAttachment(attachment.Data, attachment.FileName, ctx, depth);
-                    break;
-                case OutlookMessage attached:
-                    using (ctx.WithPrefix($"Attached email '{Shorten(attached.Subject)}' > "))
-                    {
-                        if (depth + 1 > ContentSearcher.MaxDepth)
-                        {
-                            ctx.Note("not searched (nested too deeply)");
-                        }
-                        else
-                        {
-                            SearchMsg(attached, ctx, depth + 1);
-                        }
-                    }
-
-                    break;
+                using (ctx.WithPrefix($"Attached email '{Shorten(attached.Subject)}' > "))
+                {
+                    SearchMsg(attached, ctx, depth + 1);
+                }
+            }
+            else if (attachment.Problem is { } problem)
+            {
+                using (ctx.WithPrefix($"Attachment '{attachment.Name}' > "))
+                {
+                    ctx.Note("attachment not searched: " + problem);
+                }
+            }
+            else
+            {
+                SearchAttachment(attachment.Data, attachment.Name, ctx, depth);
             }
 
             if (ctx.Done)
@@ -103,31 +122,26 @@ public static class EmailExtractor
     public static void SearchEml(Stream stream, SearchContext ctx, int depth)
     {
         stream.Position = 0;
-        var message = MimeMessage.Load(stream);
-        if (ctx.Search(message.Headers?.Subject, "Email subject"))
+        var data = new byte[stream.Length];
+        stream.ReadExactly(data);
+        var message = MimeMessage.Parse(data);
+        if (ctx.Search(message.Subject, "Email subject"))
         {
             return;
         }
 
-        var body = message.TextBody?.GetBodyAsText();
-        if (string.IsNullOrWhiteSpace(body))
+        foreach (var body in message.BodyTexts)
         {
-            body = HtmlText.ToText(message.HtmlBody?.GetBodyAsText());
+            if (ctx.Search(body, "Email body"))
+            {
+                return;
+            }
         }
 
-        if (ctx.Search(body, "Email body"))
-        {
-            return;
-        }
-
-        foreach (var part in message.Attachments ?? [])
+        foreach (var attachment in message.Attachments)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
-            if (part.Body is { Length: > 0 } content)
-            {
-                SearchAttachment(content, part.FileName, ctx, depth);
-            }
-
+            SearchAttachment(attachment.Data, attachment.Name, ctx, depth);
             if (ctx.Done)
             {
                 return;

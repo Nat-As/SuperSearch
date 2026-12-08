@@ -117,16 +117,14 @@ Design the engine as a library so the GUI and CLI are thin. Per-file pipeline:
 - **Legacy Office**: `.xls` via ExcelDataReader (MIT); `.xlsb` own minimal reader; `.doc`/`.ppt` via OpenMcdf
   (MPL-2.0) text-stream extraction, with optional LibreOffice conversion (on a temp *copy* in our private temp
   folder) when installed. Anything unsupported is reported, not skipped silently.
-- **Email** (`Extraction/EmailExtractor.cs`, since v0.2.0): `.msg`/`.oft` and `.eml` via **MsgReader** (MIT; deps
-  OpenMcdf MPL-2.0, RtfPipe MIT, UTF.Unknown MPL-1.1, Maui.Graphics MIT). Maui.Graphics drags the whole Windows App SDK (WinUI, WebView2,
-  Win2D, ML, MSIX tooling) into Windows targets and breaks single-file publish; every package of that chain is
-  excluded with `ExcludeAssets="all"` in **Directory.Build.props** (pinned to the versions MsgReader 6.2.1
-  resolves; recheck when updating MsgReader). Follow-up: a small own `.msg` reader on OpenMcdf would remove
-  MsgReader and this chain. Order: subject, body (HTML-only bodies via `HtmlText`), then attachments. Each attachment goes
-  through `ContentSearcher` (the same dispatch as files on disk), in memory, depth ≤ 4, so attached documents,
-  PDFs, pictures (OCR) and attached emails all work; locations are prefixed via `SearchContext.WithPrefix`
-  ("Attachment 'x' > ..."). Sender/recipient names and addresses are deliberately **not** searched (user's
-  original design). `.pst`/`.ost` (signature `!BDN`) are reported as not supported; PST support is open.
+- **Email** (`Extraction/EmailExtractor.cs` + **own readers in `Mail/`** since v0.4.0; decision record): `.msg`/`.oft`
+  via `OutlookMessage` (MS-OXMSG on OpenMcdf, read-only; OpenMcdf write APIs banned), `.eml` via `MimeMessage`.
+  Order: subject, body (plain; else HTML via `HtmlText`; else compressed RTF via `CompressedRtf` + `RtfText`),
+  then attachments. Each attachment goes through `ContentSearcher` (same dispatch as files on disk), in memory,
+  depth ≤ 4; embedded messages are located as "Attached email '<subject>' > ...", files as
+  "Attachment '<name>' > ..." (`SearchContext.WithPrefix`). Sender/recipient names and addresses are deliberately
+  **not** searched (user's original design). `.pst`/`.ost` (signature `!BDN`) reported as not supported (issue #1).
+  Not covered: S/MIME-encrypted content, TNEF internals, uuencode.
 - **Outlook stores blacklisted by default** (user decision, settings version 2): `%LOCALAPPDATA%\Microsoft\Outlook`
   and `%LOCALAPPDATA%\Microsoft\Olk`. `%LOCALAPPDATA%` expands to the current user. `AppSettings.Upgrade()` adds
   them (on) to version-1 settings once; a user who removes them keeps them removed.
@@ -331,7 +329,8 @@ Do these in order. Each milestone ends green (build + tests) and is committed on
 
 - v0.0.1 (2026-12-08): first public release.
 - v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
-- v0.3.0 (2026-12-08): optional Tesseract engine (auto-detected; README "Optional dependency"); CI installs Tesseract via choco for tests (`SUPERSEARCH_REQUIRE_TESSERACT=1`). 145 tests.
+- v0.4.0 (2026-12-08): own .msg/.eml reader replaces MsgReader (and its Windows App SDK chain); compressed-RTF bodies, embedded messages, OLE packages, code pages. 158 tests. User to test with real emails.
+- v0.3.0 (2026-12-08, released): optional Tesseract engine (auto-detected; README "Optional dependency"); CI installs Tesseract via choco for tests (`SUPERSEARCH_REQUIRE_TESSERACT=1`). 145 tests.
 - v0.2.0 (2026-12-08, released): email search (.msg/.eml + attachments incl. OCR), Outlook stores blacklisted by default, settings v2 upgrade, `ContentSearcher` refactor. 138 tests.
 - v0.1.0 (2026-12-08, pushed, never released separately; shipped in v0.2.0): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
 
@@ -353,7 +352,7 @@ v0.0.1 is a usable "walking skeleton" through every layer, so the release pipeli
 - **Not yet:** resume, two-class worker pools/fast-first ordering, per-unit weighting,
   per-file timeouts/watchdog, PST/OST, legacy Office, archives,
   parity run against the Python prototypes, benchmark project, Pause button, per-term options in the GUI.
-- **Since v0.2.0:** M5 email part done (.msg/.eml with attachments). Remaining M5: legacy `.doc`/`.ppt`/`.xls`, `.xlsb`, PST.
+- **Since v0.2.0/v0.4.0:** M5 email part done (.msg/.eml with attachments; own reader since v0.4.0). Remaining M5: legacy `.doc`/`.ppt`/`.xls`, `.xlsb`, PST.
 - **Next:** resume and the parity run against the Python prototypes (M4); legacy `.ppt`/`.doc` (M5);
   EMF/WMF pictures; trimmed Windows projection to shrink the zip.
 

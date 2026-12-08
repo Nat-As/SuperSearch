@@ -33,6 +33,8 @@ public class ScannerTests
         t.Text(@"node_modules\pkg\index.js", "Dolor must never be found here");
         t.Text(@"A\B\node_modules\x.js", "Dolor must never be found here either");
         t.Text(@"Archive\2023\old.txt", "Dolor blacklisted by pattern");
+        t.Bytes(@"Mail\weekly.msg", MsgBuilder.Build(subject: "Weekly", body: "nothing to report", embedded: ("Inner", "still nothing")));
+        t.Bytes(@"Mail\weekly.eml", EmailFixtures.Eml("Weekly", "nothing to report"));
     }
 
     [Fact]
