@@ -14,7 +14,10 @@ public sealed class BlacklistEntry
 /// <summary>Everything the user can set. Saved as JSON; also usable as a CLI profile.</summary>
 public sealed class AppSettings
 {
-    public int Version { get; set; } = 1;
+    /// <summary>Settings format. 2 = Outlook mail stores added to the default blacklist.</summary>
+    public const int CurrentVersion = 2;
+
+    public int Version { get; set; } = CurrentVersion;
 
     public List<string> Folders { get; set; } = [];
 
@@ -49,7 +52,30 @@ public sealed class AppSettings
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
-    public static AppSettings FromJson(string json) => JsonSerializer.Deserialize<AppSettings>(json, Json) ?? new AppSettings();
+    public static AppSettings FromJson(string json)
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>(json, Json) ?? new AppSettings();
+        settings.Upgrade();
+        return settings;
+    }
+
+    /// <summary>Brings settings saved by an older version up to date without undoing the user's choices.</summary>
+    internal void Upgrade()
+    {
+        if (Version < 2)
+        {
+            // New default rules are added switched on; rules the user already has (on or off) are left alone.
+            foreach (var rule in DefaultBlacklist.OutlookStores)
+            {
+                if (!Blacklist.Any(b => b.Text.Equals(rule, StringComparison.OrdinalIgnoreCase)))
+                {
+                    Blacklist.Add(new BlacklistEntry { Text = rule });
+                }
+            }
+        }
+
+        Version = CurrentVersion;
+    }
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 }

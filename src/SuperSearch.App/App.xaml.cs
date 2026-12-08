@@ -9,6 +9,21 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         var options = StartupOptions.Parse(e.Args);
+        if (options.ScreenshotFolder is not null)
+        {
+            // README screenshots are published: never show the real user name in expanded paths.
+            foreach (var (name, value) in new[]
+            {
+                ("USERPROFILE", @"C:\Users\you"),
+                ("LOCALAPPDATA", @"C:\Users\you\AppData\Local"),
+                ("APPDATA", @"C:\Users\you\AppData\Roaming"),
+                ("USERNAME", "you"),
+            })
+            {
+                Environment.SetEnvironmentVariable(name, value);
+            }
+        }
+
 #pragma warning disable WPF0001 // Fluent (Windows 11) styling that follows the system light/dark setting.
         // README screenshots are always taken in the light theme so they look the same on every PC.
         ThemeMode = options.ScreenshotFolder is null ? ThemeMode.System : ThemeMode.Light;

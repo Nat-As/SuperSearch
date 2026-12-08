@@ -116,8 +116,19 @@ Design the engine as a library so the GUI and CLI are thin. Per-file pipeline:
 - **Legacy Office**: `.xls` via ExcelDataReader (MIT); `.xlsb` own minimal reader; `.doc`/`.ppt` via OpenMcdf
   (MPL-2.0) text-stream extraction, with optional LibreOffice conversion (on a temp *copy* in our private temp
   folder) when installed. Anything unsupported is reported, not skipped silently.
-- **Email**: `.eml` via MimeKit (MIT), `.msg` via MsgReader (MIT); search subject, body and attachments (each
-  attachment runs the normal pipeline, in memory). `.pst` is a later, optional item.
+- **Email** (`Extraction/EmailExtractor.cs`, since v0.2.0): `.msg`/`.oft` and `.eml` via **MsgReader** (MIT; deps
+  OpenMcdf MPL-2.0, RtfPipe MIT, UTF.Unknown MPL-1.1, Maui.Graphics MIT). Maui.Graphics drags the whole Windows App SDK (WinUI, WebView2,
+  Win2D, ML, MSIX tooling) into Windows targets and breaks single-file publish; every package of that chain is
+  excluded with `ExcludeAssets="all"` in **Directory.Build.props** (pinned to the versions MsgReader 6.2.1
+  resolves; recheck when updating MsgReader). Follow-up: a small own `.msg` reader on OpenMcdf would remove
+  MsgReader and this chain. Order: subject, body (HTML-only bodies via `HtmlText`), then attachments. Each attachment goes
+  through `ContentSearcher` (the same dispatch as files on disk), in memory, depth ≤ 4, so attached documents,
+  PDFs, pictures (OCR) and attached emails all work; locations are prefixed via `SearchContext.WithPrefix`
+  ("Attachment 'x' > ..."). Sender/recipient names and addresses are deliberately **not** searched (user's
+  original design). `.pst`/`.ost` (signature `!BDN`) are reported as not supported; PST support is open.
+- **Outlook stores blacklisted by default** (user decision, settings version 2): `%LOCALAPPDATA%\Microsoft\Outlook`
+  and `%LOCALAPPDATA%\Microsoft\Olk`. `%LOCALAPPDATA%` expands to the current user. `AppSettings.Upgrade()` adds
+  them (on) to version-1 settings once; a user who removes them keeps them removed.
 - **Images and OCR** (decision record: `docs/decisions.md`): decode with **Windows.Graphics.Imaging** (WIC: png,
   jpeg, gif, bmp, tiff incl. multi-page up to 100 frames, ico, jxr, webp/heif where the codec is installed),
   convert to gray compositing over white (transparent PNGs!), recognise with **Windows.Media.Ocr** (built in,
@@ -315,7 +326,8 @@ Do these in order. Each milestone ends green (build + tests) and is committed on
 
 - v0.0.1 (2026-12-08): first public release.
 - v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
-- v0.1.0 (2026-12-08, not yet released): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
+- v0.2.0 (2026-12-08, pushed, not released): email search (.msg/.eml + attachments incl. OCR), Outlook stores blacklisted by default, settings v2 upgrade, `ContentSearcher` refactor. 138 tests.
+- v0.1.0 (2026-12-08, pushed, not released): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
 
 ### Status at v0.0.1 (2026-12-08, first public release)
 
@@ -333,9 +345,10 @@ v0.0.1 is a usable "walking skeleton" through every layer, so the release pipeli
   multi-frame TIFF; OCR tests gated on availability, required in CI). Benchmark: 20,000-file demo with 205
   pictures in 6.4 s (thorough), 5.9 s (single pass), 4.2 s (no OCR).
 - **Not yet:** resume, two-class worker pools/fast-first ordering, per-unit weighting,
-  per-file timeouts/watchdog, email (`.eml` is searched as raw text and flagged), legacy Office, archives,
+  per-file timeouts/watchdog, PST/OST, legacy Office, archives,
   parity run against the Python prototypes, benchmark project, Pause button, per-term options in the GUI.
-- **Next:** resume and the parity run against the Python prototypes (M4); legacy `.ppt`/`.doc` and email (M5);
+- **Since v0.2.0:** M5 email part done (.msg/.eml with attachments). Remaining M5: legacy `.doc`/`.ppt`/`.xls`, `.xlsb`, PST.
+- **Next:** resume and the parity run against the Python prototypes (M4); legacy `.ppt`/`.doc` (M5);
   EMF/WMF pictures; trimmed Windows projection to shrink the zip.
 
 **M0. Scaffold** — install .NET SDK; `dotnet new sln`; projects per layout; `Directory.Build.props` (nullable,
@@ -371,11 +384,13 @@ alternative OCR engine, winget manifest.
 
 1. Final default blacklist entries. v0.0.1 ships: `%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`,
    `%ProgramData%`, `$RECYCLE.BIN`, `System Volume Information`, `.git`, `node_modules`
-   (`Filtering/DefaultBlacklist.cs`). Awaiting user confirmation.
+   (`Filtering/DefaultBlacklist.cs`). Confirmed by the user; v0.2.0 added the Outlook stores (user request).
 2. ~~Image decoding library~~: resolved, WIC (built into Windows).
 6. Whether to search inside `.zip` archives (read-only, in memory). v0.0.1 reports them as not searched.
-3. ~~OCR integration~~: resolved, Windows OCR (docs/decisions.md). Open: whether a second, Tesseract engine is wanted.
-4. Whether `.pst` is in scope for v1.
+3. ~~OCR integration~~: resolved, Windows OCR (docs/decisions.md). Open: optional second engine using a Tesseract
+   the user installs themselves (`winget install UB-Mannheim.TesseractOCR`, per-user, no admin). Not bundled,
+   so no redistribution/GPL issue; must stay optional (R6: no prerequisites).
+4. Whether `.pst`/`.ost` search is in scope (user wants email search; v0.2.0 covers saved .msg/.eml).
 5. App name capitalisation and icon.
 
 ## GitHub-side tasks (the user does these; Claude must not, unless asked)

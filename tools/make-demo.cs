@@ -1,5 +1,6 @@
 #:package PdfPig@0.1.16
 #:package System.Drawing.Common@10.0.0
+#:package MsgKit@3.1.0
 #pragma warning disable CA1416 // Windows-only tool
 // Builds a synthetic folder tree for demos, screenshots and benchmarks. Contains no real data.
 // Usage: dotnet run tools/make-demo.cs -- <target folder> [filler files, default 2000]
@@ -124,6 +125,13 @@ ScannedPdf(@"Projects\Beacon\Specs\Scanned Memo.pdf", PictureBytes("MEMO  " + Se
 Picture(@"Shared\Images\whiteboard.png", "Action items: dolor review on Friday; " + Sentence(6));
 PptxWithPicture(@"Projects\Atlas\Reviews\Kickoff.pptx", ["Kickoff", Sentence(6), "Roadmap"], 3, PictureBytes("Roadmap: lorem ipsum milestones for next year"));
 Photo(@"Shared\Images\team-photo.jpg");
+
+// Emails: matches in an attachment, in a photo attached to an email (OCR), and in an HTML-only body.
+Msg(@"Shared\Mail\Budget question.msg", "Budget question", "Hi, see the attached notes. " + Sentence(12),
+    ("notes.docx", DocxBytes(Sentence(10), "The consectetur figures are on page two.")));
+Msg(@"Shared\Mail\Site photos.msg", "Site photos", "Photos from today's visit. " + Sentence(8),
+    ("IMG_2041.png", PictureBytes("Whiteboard: dolor checklist for the site visit")));
+Text(@"Shared\Mail\Newsletter.eml", "From: News <news@example.com>\r\nTo: team@example.com\r\nSubject: Monthly newsletter\r\nMessage-ID: <42@example.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<html><body><h1>This month</h1><p>Our <b>lorem</b> ipsum project shipped.</p></body></html>\r\n");
 Text(@"Projects\Beacon\Notes\standup.txt", $"{Sentence(10)}\n{Sentence(7)}\nAction: send the DOLOR list to the vendor.\n");
 Text(@"Shared\Meeting Notes\2026-11-14.md", $"# Weekly\n\n{Sentence(14)}\n\n- Lorem\n  ipsum will attend (the phrase is split over two lines)\n");
 Text(@"Shared\Templates\dolor_template.txt", Sentence(20));
@@ -162,6 +170,40 @@ for (var i = 0; i < filler; i++)
 }
 
 void Picture(string rel, string text) => Write(rel, PictureBytes(text));
+
+void Msg(string rel, string subject, string body, params (string Name, byte[] Content)[] attachments)
+{
+    using var email = new MsgKit.Email(new MsgKit.Sender("sender@example.com", "Sender"), subject);
+    email.Recipients.AddTo("team@example.com", "Team");
+    email.BodyText = body;
+    foreach (var (name, content) in attachments)
+    {
+        email.Attachments.Add(new MemoryStream(content), name);
+    }
+
+    using var ms = new MemoryStream();
+    email.Save(ms);
+    Write(rel, ms.ToArray());
+}
+
+byte[] DocxBytes(params string[] paragraphs)
+{
+    using var ms = new MemoryStream();
+    using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+    {
+        foreach (var (name, content) in new Dictionary<string, string>
+        {
+            ["[Content_Types].xml"] = Types,
+            ["word/document.xml"] = $"<w:document xmlns:w=\"{W}\"><w:body>{string.Concat(paragraphs.Select(p => $"<w:p><w:r><w:t xml:space=\"preserve\">{p}</w:t></w:r></w:p>"))}</w:body></w:document>",
+        })
+        {
+            using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+            w.Write(content);
+        }
+    }
+
+    return ms.ToArray();
+}
 
 // ---- pictures (only used for files with text that OCR must find) ----
 byte[] PictureBytes(string text)

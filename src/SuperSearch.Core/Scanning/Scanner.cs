@@ -410,7 +410,12 @@ public sealed class Scanner
 
             try
             {
-                var outcome = SearchContent(path, ext, ctx);
+                string? outcome;
+                using (var stream = ReadOnlyFile.Open(path))
+                {
+                    outcome = ContentSearcher.Search(stream, path, ctx);
+                }
+
                 if (outcome is not null)
                 {
                     Finish(session, path, ctx, type, size, modified, skipReason: outcome);
@@ -441,81 +446,6 @@ public sealed class Scanner
 
         session.CountSearched(size);
         Finish(session, path, ctx, type, size, modified, skipReason: null);
-    }
-
-    /// <summary>Searches the file's content. Returns null when searched, or the reason it was not.</summary>
-    private static string? SearchContent(string path, string ext, SearchContext ctx)
-    {
-        using var stream = ReadOnlyFile.Open(path);
-        var headBuffer = new byte[FileClassifier.HeadSize];
-        var headLength = stream.ReadAtLeast(headBuffer, headBuffer.Length, throwOnEndOfStream: false);
-        var head = headBuffer.AsSpan(0, headLength);
-        var kind = FileClassifier.Classify(ext, head);
-        if (kind is FileKind.Text or FileKind.ZipPackage or FileKind.Pdf)
-        {
-            stream.Position = 0;
-        }
-
-        switch (kind)
-        {
-            case FileKind.Text:
-                if (ext is ".eml" or ".mht" or ".mhtml")
-                {
-                    ctx.Note("email/web archive searched as raw text: encoded parts and attachments are not decoded in this version");
-                }
-
-                TextExtractor.Extract(stream, head, ctx);
-                return null;
-            case FileKind.ZipPackage:
-                return PackageExtractor.Extract(stream, ctx) == PackageExtractor.Result.NotADocument
-                    ? "zip archive (contents not searched in this version)"
-                    : null;
-            case FileKind.Pdf:
-                PdfExtractor.Extract(stream, ctx);
-                return null;
-            case FileKind.Image:
-                return SearchPicture(stream, ext, ctx);
-            case FileKind.OleCompound:
-                return ext switch
-                {
-                    ".doc" or ".dot" => "legacy Word .doc (not supported in this version)",
-                    ".xls" or ".xlt" => "legacy Excel .xls (not supported in this version)",
-                    ".ppt" or ".pps" or ".pot" => "legacy PowerPoint .ppt (not supported in this version)",
-                    ".msg" or ".oft" => "Outlook message (not supported in this version)",
-                    ".docx" or ".xlsx" or ".pptx" or ".docm" or ".xlsm" or ".pptm" => "password-protected Office file",
-                    _ => "legacy Office/compound file (not supported in this version)",
-                };
-            case FileKind.Archive:
-                return "compressed archive (contents not searched in this version)";
-            default:
-                return $"binary file type not supported ({(ext.Length > 0 ? ext : "no extension")})";
-        }
-    }
-
-    private const long MaxPictureFileBytes = 512L * 1024 * 1024;
-
-    /// <summary>Reads a picture file with OCR. Returns null when read, or why it was not.</summary>
-    private static string? SearchPicture(Stream stream, string ext, SearchContext ctx)
-    {
-        if (ctx.Ocr is null)
-        {
-            return "picture not read: " + ctx.OcrUnavailableReason;
-        }
-
-        if (stream.Length > MaxPictureFileBytes)
-        {
-            return "picture too large to read with OCR";
-        }
-
-        stream.Position = 0;
-        var bytes = new byte[stream.Length];
-        stream.ReadExactly(bytes);
-        return ctx.Ocr.Search(bytes, ctx, "Picture") switch
-        {
-            OcrOutcome.Unsupported => $"picture format Windows cannot decode ({(ext.Length > 0 ? ext : "no extension")})",
-            OcrOutcome.Failed => throw new ExtractionException("OCR failed or took too long"),
-            _ => null,
-        };
     }
 
     private void Finish(ScanSession session, string path, SearchContext ctx, string type, long size, DateTime modified, string? skipReason)
@@ -573,7 +503,8 @@ public sealed class Scanner
         _ when note.Contains("vector picture", StringComparison.Ordinal) => "vector pictures (EMF/WMF) not read",
         _ when note.Contains("could not be read by OCR", StringComparison.Ordinal) || note.Contains("OCR could not read", StringComparison.Ordinal) => "pictures or pages OCR could not read",
         _ when note.Contains("could not be rendered", StringComparison.Ordinal) => "PDF pages that could not be rendered for OCR",
-        _ when note.Contains("raw text", StringComparison.Ordinal) => "email searched as raw text",
+        _ when note.Contains("raw text", StringComparison.Ordinal) => "web archive searched as raw text",
+        _ when note.Contains("attachment not searched", StringComparison.Ordinal) || note.Contains("attachment could not be read", StringComparison.Ordinal) => "email attachments that could not be searched",
         _ => "part of the document could not be read",
     };
 }

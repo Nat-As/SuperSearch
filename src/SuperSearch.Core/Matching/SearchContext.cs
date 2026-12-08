@@ -70,9 +70,22 @@ public sealed class SearchContext
         return false;
     }
 
+    /// <summary>Text put in front of every location and note, for content inside a container
+    /// (for example "Attachment 'report.pdf' > ").</summary>
+    public string Prefix { get; private set; } = "";
+
+    /// <summary>Adds <paramref name="prefix"/> to locations until the returned scope is disposed.</summary>
+    public IDisposable WithPrefix(string prefix)
+    {
+        var previous = Prefix;
+        Prefix = previous + prefix;
+        return new PrefixScope(this, previous);
+    }
+
     /// <summary>Records a hit found by other means (for example a pre-computed shared-string match).</summary>
     public void Add(SearchTerm term, string location)
     {
+        location = Prefix + location;
         if (_seen.Add((term, location)))
         {
             _hits.Add(new Hit(term, location));
@@ -81,9 +94,15 @@ public sealed class SearchContext
 
     public void Note(string note)
     {
+        note = Prefix + note;
         if (!_notes.Contains(note))
         {
             _notes.Add(note);
         }
+    }
+
+    private sealed class PrefixScope(SearchContext owner, string previous) : IDisposable
+    {
+        public void Dispose() => owner.Prefix = previous;
     }
 }

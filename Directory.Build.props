@@ -1,6 +1,6 @@
-﻿<Project>
+<Project>
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>SuperSearch</Product>
     <Authors>Nat-As</Authors>
     <Copyright>Copyright (c) 2026 James Andrews</Copyright>
@@ -18,6 +18,29 @@
     <EnableSourceLink>false</EnableSourceLink>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
+
+  <!-- MsgReader -> Microsoft.Maui.Graphics drags the whole Windows App SDK (WinUI, WebView2, Win2D, ML, MSIX
+       build tooling) into Windows-targeted projects. Reading mail uses none of it, and its build targets break
+       single-file publishing. Exclude every asset of that chain in all projects (a direct reference with
+       ExcludeAssets wins over the transitive one). Versions are those MsgReader 6.2.1 resolves; when MsgReader
+       is updated, list the transitive packages (dotnet list package, include-transitive option) and check the publish output (no WinUI/Win2D/WebView2
+       DLLs) again. Covered by EmailTests. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260529003" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.AI" Version="1.8.76" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="1.8.25122902" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="1.8.260527000" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="1.8.260525001" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.ML" Version="1.8.2197" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260529003" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Widgets" Version="1.8.251231004" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260528001" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3179.45" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" Version="1.7.20250829.1" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
 
   <!-- CLAUDE.md R1: shipping projects may not call file-writing APIs except through reviewed suppressions. -->
   <ItemGroup Condition="'$(EnforceReadOnly)' == 'true'">

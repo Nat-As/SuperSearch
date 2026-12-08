@@ -16,7 +16,8 @@ install, and it never needs administrator rights.
 ## What it does
 
 Find every file that contains a word or phrase: in Word, Excel, PowerPoint, PDF, text and
-OpenDocument files, across whole folders and drives. SuperSearch only reads your files; it never
+OpenDocument files, saved emails and their attachments, and the text in pictures and scans, across whole
+folders and drives. SuperSearch only reads your files; it never
 changes, moves or deletes anything.
 
 ![SuperSearch showing search results](docs/screenshots/2-results.png)
@@ -122,12 +123,23 @@ Untick it in **More options** for speed.
 Limits: very small text (about 8 pixels high) can't be read, and pictures stored as drawings (EMF/WMF, often
 found in older Office files) are listed under **Not searched**.
 
+### Emails
+
+Saved Outlook emails (`.msg`) and internet mail (`.eml`) are searched: the subject, the message, and every
+attachment: documents, PDFs, pictures (with OCR) and emails attached to emails. A match in an attachment says
+where it is, for example *Attachment 'site-photo.jpg' > Picture (OCR)*. Sender and recipient names and
+addresses are not searched.
+
+Outlook's own mailbox files (`.pst`, `.ost`) can't be searched yet. To search mail, save or drag the emails
+out of Outlook into a folder. Outlook's mail folder on this PC is blacklisted by default (see below).
+
 ### Blacklist: folders to never search
 
 ![The Blacklist tab](docs/screenshots/5-blacklist.png)
 
 The **Blacklist** tab lists folders SuperSearch will never open. By default it skips Windows and
-program folders, the recycle bin and a few others. Untick a rule to switch it off. You can add:
+program folders, the recycle bin, Outlook's mailbox folders (`%LOCALAPPDATA%\Microsoft\Outlook` and
+`%LOCALAPPDATA%\Microsoft\Olk`, which is your own `C:\Users\<you>\AppData\Local\...`) and a few others. Untick a rule to switch it off. You can add:
 
 | Rule | Example | Skips |
 |---|---|---|
@@ -143,7 +155,8 @@ blacklist with colleagues.
 
 | Searched | Listed under "Not searched" for now |
 |---|---|
-| Word, Excel, PowerPoint (`.docx` `.xlsx` `.pptx` and macro/template versions), including headers, footers, notes, comments, charts, the pictures in them, and documents embedded inside them | Old Office formats (`.doc` `.xls` `.ppt`) and Outlook `.msg` |
+| Word, Excel, PowerPoint (`.docx` `.xlsx` `.pptx` and macro/template versions), including headers, footers, notes, comments, charts, the pictures in them, and documents embedded inside them | Old Office formats (`.doc` `.xls` `.ppt`) |
+| Emails (`.msg` `.eml`): subject, message and attachments | Outlook mailbox files (`.pst` `.ost`) |
 | PDF text, scanned pages, pictures on pages, page comments and document properties | Inside `.zip`, `.7z` and other archives |
 | Pictures (`.png` `.jpg` `.gif` `.bmp` `.tif` and more), read with OCR | Password-protected files |
 | OpenDocument (`.odt` `.ods` `.odp`) | Drawings stored as EMF/WMF pictures |
