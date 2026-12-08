@@ -77,8 +77,13 @@ public sealed class CsvLog : IDisposable
     private readonly StreamWriter _writer;
     private readonly Lock _lock = new();
 
-    public CsvLog(string path, params string[] header)
+    private readonly bool _flushEachRow;
+
+    /// <param name="flushEachRow">Write every row to disk at once (for rare, important rows such as hits),
+    /// so nothing is lost if the program is closed or ends abruptly.</param>
+    public CsvLog(string path, bool flushEachRow, params string[] header)
     {
+        _flushEachRow = flushEachRow;
         _writer = OutputFiles.CreateText(path);
         WriteRow(header);
         _writer.Flush();
@@ -99,6 +104,10 @@ public sealed class CsvLog : IDisposable
             }
 
             _writer.Write("\r\n");
+            if (_flushEachRow)
+            {
+                _writer.Flush();
+            }
         }
     }
 

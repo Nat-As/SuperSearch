@@ -50,24 +50,35 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="SetupPanel" Margin="0,0,8,0">
                 <TextBlock Style="{StaticResource StepHeader}" Margin="0,4,0,6" Text="1   Where to search" />
-                <ListBox x:Name="FoldersList" Height="100" AllowDrop="True" SelectionMode="Extended"
+                <ListBox x:Name="FoldersList" Height="78" AllowDrop="True" SelectionMode="Extended"
                          Drop="FoldersList_Drop" DragOver="FoldersList_DragOver" KeyDown="FoldersList_KeyDown"
                          AutomationProperties.Name="Folders to search" />
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <DockPanel Margin="0,8,0,0">
                     <Button x:Name="AddFolderButton" Content="Add folder…" Click="AddFolder_Click" Padding="14,6" />
                     <Button x:Name="RemoveFolderButton" Content="Remove" Click="RemoveFolder_Click" Padding="14,6" Margin="8,0,0,0" />
-                </StackPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="Tip: you can drag folders from File Explorer into the list. Sub-folders are searched too." />
+                    <TextBlock Style="{StaticResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Text="or drag folders here" />
+                </DockPanel>
 
                 <TextBlock Style="{StaticResource StepHeader}" Text="2   What to search for" />
-                <TextBox x:Name="TermsBox" Height="96" AcceptsReturn="True" TextWrapping="NoWrap"
-                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Search terms, one per line" />
-                <TextBlock Style="{StaticResource Hint}" Text="One word or phrase per line." />
+                <TextBox x:Name="TermsBox" Height="78" AcceptsReturn="True" TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Search terms, one per line"
+                         ToolTip="One word or phrase per line. A file is listed if it contains any of them." />
                 <CheckBox x:Name="WholeWordsBox" Content="Whole words only" Margin="0,8,0,0" IsChecked="True"
                           ToolTip="On: &quot;dolor&quot; does not match &quot;dolorem&quot;. Off: matches inside longer words too." />
                 <CheckBox x:Name="MatchCaseBox" Content="Match upper/lower case" Margin="0,4,0,0" />
-                <CheckBox x:Name="FileNamesBox" Content="Also look in file names" Margin="0,4,0,0" IsChecked="True" />
-                <CheckBox x:Name="AllHitsBox" Content="List every match (slower; default lists each file once)" Margin="0,4,0,0" />
+                <CheckBox x:Name="OcrBox" Content="Read text in pictures and scanned PDFs (OCR)" Margin="0,4,0,0" IsChecked="True"
+                          Checked="OcrBox_Changed" Unchecked="OcrBox_Changed"
+                          ToolTip="Pictures, photos, scanned PDF pages, and pictures inside PowerPoint, Word and Excel files." />
+                <TextBlock x:Name="OcrStatusText" Style="{StaticResource Hint}" Margin="28,0,0,0" />
+                <Expander x:Name="MoreOptions" Header="More options" Margin="0,6,0,0">
+                    <StackPanel Margin="0,4,0,0">
+                        <CheckBox x:Name="FileNamesBox" Content="Also look in file names" IsChecked="True" />
+                        <CheckBox x:Name="AllHitsBox" Content="List every match (default: each file once)" Margin="0,4,0,0" />
+                        <CheckBox x:Name="OcrThoroughBox" Content="Try harder on faint, small or sideways text in pictures" Margin="0,4,0,0" IsChecked="True"
+                                  ToolTip="Pictures where nothing was found are read again: rotated, with more contrast, and enlarged. Slower on folders of photos." />
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </ScrollViewer>
         </DockPanel>

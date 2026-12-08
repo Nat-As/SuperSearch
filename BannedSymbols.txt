@@ -42,3 +42,7 @@ P:System.IO.FileSystemInfo.LastWriteTime;R1: use LastWriteTimeUtc (read-only by 
 P:System.IO.FileSystemInfo.CreationTime;R1: never set timestamps
 P:System.IO.FileSystemInfo.LastAccessTime;R1: never set timestamps
 P:System.IO.FileInfo.IsReadOnly;R1: never change attributes
+T:Windows.Storage.StorageFile;R1: WinRT file APIs can write; scanned files go through ReadOnlyFile.Open
+T:Windows.Storage.StorageFolder;R1: WinRT folder APIs can create/delete
+T:Windows.Storage.FileIO;R1: WinRT FileIO writes files
+T:Windows.Storage.PathIO;R1: WinRT PathIO writes files

@@ -89,9 +89,9 @@ One-time exception (decided by the user): the unreleased 0.0.2 was renumbered ba
 
 | Concern | Decision |
 |---|---|
-| Runtime | **.NET 10 (LTS)**, `net10.0-windows`, `win-x64`, self-contained. SDK pinned loosely by `global.json` (10.0.x). |
+| Runtime | **.NET 10 (LTS)**, `net10.0-windows10.0.19041.0` (Windows APIs for OCR/PDF rendering; `SupportedOSPlatformVersion` 10.0.17763 = Windows 10 1809+), `win-x64`, self-contained. SDK pinned loosely by `global.json` (10.0.x). |
 | GUI | **WPF** with the built-in Fluent theme (`ThemeMode.System`, follows light/dark; `WPF0001` suppressed in `App.xaml.cs`). Plain code-behind + small view models (`ViewModels.cs`); no MVVM library. The window polls `ScanSession` every 250 ms; the engine raises no UI events. |
-| Packaging | `build/publish.ps1 -Version x.y.z` (used by CI and locally): single-file, self-contained, compressed, **ReadyToRun kept** (≈ +12 MB, but ≈150 ms faster start and ≈0.8 s faster on a 20k-file run). Zip = `SuperSearch.exe` (GUI) + `SuperSearch.Cli.exe` + `SuperSearch.settings\` (enables portable settings) + `LICENSE.txt` + `THIRD-PARTY-NOTICES.md`. Release asset name is **stable** (`SuperSearch-win-x64.zip`, no version) so README can link `releases/latest/download/SuperSearch-win-x64.zip`; never rename it. Zip ≈ 100 MB. No trimming (WPF). OCR binaries will be added alongside in v0.1. |
+| Packaging | `build/publish.ps1 -Version x.y.z` (used by CI and locally): single-file, self-contained, compressed, **ReadyToRun kept** (≈ +12 MB, but ≈150 ms faster start and ≈0.8 s faster on a 20k-file run). Zip = `SuperSearch.exe` (GUI) + `SuperSearch.Cli.exe` + `SuperSearch.settings\` (enables portable settings) + `LICENSE.txt` + `THIRD-PARTY-NOTICES.md`. Release asset name is **stable** (`SuperSearch-win-x64.zip`, no version) so README can link `releases/latest/download/SuperSearch-win-x64.zip`; never rename it. Zip ≈ 136 MB since v0.1.0 (the 24 MB Windows API projection is in both exes; a trimmed projection is a possible saving). No trimming (WPF). No OCR binaries: OCR is built into Windows. |
 | Local tooling | .NET SDK only (`winget install Microsoft.DotNet.SDK.10`). **Visual Studio is not required.** VS Code or any editor works. |
 | CLI | Separate console exe `SuperSearch.Cli.exe` (a WinExe cannot block a console properly). Accepts relative paths; `--profile` loads the GUI's settings JSON. |
 | Tests | xUnit; `tests/SuperSearch.Core.Tests/Fixtures.cs` builds docx/xlsx/pptx/odt/pdf/png fixtures at test time. |
@@ -110,26 +110,29 @@ Design the engine as a library so the GUI and CLI are thin. Per-file pipeline:
   footers, notes, comments, text boxes, charts, SmartArt/diagrams, sheet cell values *and* formulas.
   Embedded media (`word/media`, `ppt/media`, `xl/media`) go to OCR. (The prototype only OCR'd pptx media;
   doing all three is part of "thorough".)
-- **PDF**: text layer via **PdfPig** (Apache-2.0); render pages for OCR via **PDFium** (BSD/Apache). Per page:
-  try text layer, and OCR the page if the text layer is empty/sparse *or* the page has large images
-  (scanned or mixed PDFs). Never use MuPDF (AGPL).
+- **PDF**: text layer via **PdfPig** (Apache-2.0) for every page first; then pages with no letters (scans,
+  text drawn as shapes) or with pictures are rendered at 300 DPI by **Windows.Data.Pdf** (built into Windows)
+  and read with OCR. Never use MuPDF (AGPL).
 - **Legacy Office**: `.xls` via ExcelDataReader (MIT); `.xlsb` own minimal reader; `.doc`/`.ppt` via OpenMcdf
   (MPL-2.0) text-stream extraction, with optional LibreOffice conversion (on a temp *copy* in our private temp
   folder) when installed. Anything unsupported is reported, not skipped silently.
 - **Email**: `.eml` via MimeKit (MIT), `.msg` via MsgReader (MIT); search subject, body and attachments (each
   attachment runs the normal pipeline, in memory). `.pst` is a later, optional item.
-- **Images**: png/jpg/bmp/gif/tif(f)/webp/jp2/... decode with a permissively licensed decoder (Magick.NET is
-  Apache-2.0 but large, so evaluate against SkiaSharp (MIT)/ImageSharp: **ImageSharp uses the Six Labors Split
-  License (not plain MIT/Apache for all uses), so verify it permits this project before using**). Skip tiny images (icons, bullets), downscale
-  huge ones, cap frames for multi-page TIFF/GIF (all configurable).
-- **OCR**: Tesseract 5, bundled. Start with a spike to choose between (a) in-process `Tesseract` NuGet
-  wrapper with one engine per worker thread and (b) bundled `tesseract.exe` over pipes with
-  `OMP_THREAD_LIMIT=1`, one process per worker. Choose by benchmark on the corpus (speed, accuracy) **and**
-  robustness: (b) can be killed on timeout (`OCR_TIMEOUT`); (a) cannot, so (a) needs a watchdog design. Keep
-  OCR behind an `IOcrEngine` interface so another engine can be added later. Tesseract is CPU-only, which is
-  fine: parallelism comes from many workers.
-  Ship `eng` data by default; "thorough" mode adds extra passes (inverted, sparse-text, grayscale) when the
-  first pass misses. Benchmark `tessdata_fast` vs `tessdata_best` and decide the default with data.
+- **Images and OCR** (decision record: `docs/decisions.md`): decode with **Windows.Graphics.Imaging** (WIC: png,
+  jpeg, gif, bmp, tiff incl. multi-page up to 100 frames, ico, jxr, webp/heif where the codec is installed),
+  convert to gray compositing over white (transparent PNGs!), recognise with **Windows.Media.Ocr** (built in,
+  no binaries). `Ocr/OcrService.cs`: engine pool + concurrency gate, per-picture timeout, < 24 px skipped as
+  icons, > 10,000 px scaled down. Thorough mode (default on) runs extra passes only when the first pass found
+  nothing: rotations 270/90/180 when < 3 real words were read, contrast stretch, 2x enlargement (≤ 2,500 px).
+  Office pictures (`*/media/*`, ODF `Pictures/`) are read after the text parts, in slide order, located as
+  "Slide N picture (OCR)" or "Picture <name> (OCR)". EMF/WMF are reported, not read. OCR engines are created on
+  MTA threads only. Tesseract was evaluated and rejected for now (GPL libjbig in the UB Mannheim build; see
+  the decision record); add it later as a second engine behind `OcrService` if needed.
+- **WPF exit hang workaround**: after `Windows.Data.Pdf` was used, the WPF process could deadlock while
+  system DLLs unloaded. `App.OnExit` calls `TerminateProcess`. Everything must therefore be on disk before the
+  window closes: settings are saved in `OnClosing`, `results.csv` is flushed row by row, and the skipped list
+  and summary are written when the search stops. Don't remove this without re-running the 12-run exit test
+  (see the decision record).
 - **Matching**: single `TermSet` compiled once; each term has `Label`, `WholeWord`, `CaseSensitive`.
   Text is matched both raw and punctuation/whitespace-normalised (OCR output has stray punctuation and line
   breaks; the prototype's `normalize()`), so "Lorem\nIpsum" matches "Lorem Ipsum". Use span-based search
@@ -266,6 +269,8 @@ Planned additions: `src/SuperSearch.Core/Ocr/`, `tests/SuperSearch.Benchmarks/`,
   huge ones): record files/sec and MB/sec, CPU utilisation (should be near 100% on all cores during OCR), and
   peak memory. Regressions are bugs.
 - Warnings are errors; nullable on. `dotnet test` must pass; read-only invariant test must pass.
+- OCR tests (`OcrTests`) pass vacuously on a PC without a Windows OCR language unless `SUPERSEARCH_REQUIRE_OCR=1`;
+  run them with it set locally (`$env:SUPERSEARCH_REQUIRE_OCR=1`). CI sets it once it has made sure OCR exists.
 - Never "fix" a failing test by weakening it; investigate.
 
 ## Build, test, run
@@ -310,6 +315,7 @@ Do these in order. Each milestone ends green (build + tests) and is committed on
 
 - v0.0.1 (2026-12-08): first public release.
 - v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
+- v0.1.0 (2026-12-08, not yet released): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
 
 ### Status at v0.0.1 (2026-12-08, first public release)
 
@@ -323,11 +329,14 @@ v0.0.1 is a usable "walking skeleton" through every layer, so the release pipeli
   progress with partial credit, ETA, cancellation, summary every 5 s). M6 basics (window, live tree, results,
   not-searched list, blacklist editor, portable settings). M7 basics (publish script, release workflow,
   README with screenshots).
-- **Not yet:** OCR (all of M3's OCR work), resume, two-class worker pools/fast-first ordering, per-unit weighting,
+- **Since v0.1.0:** M3 OCR done (Windows OCR + Windows.Data.Pdf; thorough passes; Office/PDF pictures;
+  multi-frame TIFF; OCR tests gated on availability, required in CI). Benchmark: 20,000-file demo with 205
+  pictures in 6.4 s (thorough), 5.9 s (single pass), 4.2 s (no OCR).
+- **Not yet:** resume, two-class worker pools/fast-first ordering, per-unit weighting,
   per-file timeouts/watchdog, email (`.eml` is searched as raw text and flagged), legacy Office, archives,
   parity run against the Python prototypes, benchmark project, Pause button, per-term options in the GUI.
-- **Next release (v0.1.0):** M3 OCR (Tesseract spike → decision in `docs/decisions.md`, bundled via a
-  pinned, hash-verified fetch), then resume and the parity run.
+- **Next:** resume and the parity run against the Python prototypes (M4); legacy `.ppt`/`.doc` and email (M5);
+  EMF/WMF pictures; trimmed Windows projection to shrink the zip.
 
 **M0. Scaffold** — install .NET SDK; `dotnet new sln`; projects per layout; `Directory.Build.props` (nullable,
 warnings-as-errors, banned-API analyzer wired to R1); `ReadOnlyFile` helper; CI skeleton; `THIRD-PARTY-NOTICES.md`
@@ -363,9 +372,9 @@ alternative OCR engine, winget manifest.
 1. Final default blacklist entries. v0.0.1 ships: `%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`,
    `%ProgramData%`, `$RECYCLE.BIN`, `System Volume Information`, `.git`, `node_modules`
    (`Filtering/DefaultBlacklist.cs`). Awaiting user confirmation.
-2. Image decoding library (license check, see "Images").
+2. ~~Image decoding library~~: resolved, WIC (built into Windows).
 6. Whether to search inside `.zip` archives (read-only, in memory). v0.0.1 reports them as not searched.
-3. OCR integration (spike result) and `tessdata_fast` vs `tessdata_best` default.
+3. ~~OCR integration~~: resolved, Windows OCR (docs/decisions.md). Open: whether a second, Tesseract engine is wanted.
 4. Whether `.pst` is in scope for v1.
 5. App name capitalisation and icon.
 

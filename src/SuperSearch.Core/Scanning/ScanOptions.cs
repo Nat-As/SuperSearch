@@ -1,5 +1,6 @@
-﻿using SuperSearch.Core.Filtering;
+using SuperSearch.Core.Filtering;
 using SuperSearch.Core.Matching;
+using SuperSearch.Core.Ocr;
 
 namespace SuperSearch.Core.Scanning;
 
@@ -30,7 +31,12 @@ public sealed record ScanOptions
     /// <summary>Parallel file workers; 0 means one per logical processor.</summary>
     public int Workers { get; init; }
 
-    internal int EffectiveWorkers => Workers > 0 ? Workers : Math.Max(2, Environment.ProcessorCount);
+    /// <summary>Read text in pictures, scanned PDF pages and pictures inside documents. Null switches OCR off.</summary>
+    public OcrSettings? Ocr { get; init; } = new();
+
+    /// <summary>With OCR, twice as many workers as processors: while some wait for the OCR engine, others keep
+    /// searching text files, so cheap files are not held up behind pictures.</summary>
+    internal int EffectiveWorkers(bool ocr) => Workers > 0 ? Workers : Math.Max(2, Environment.ProcessorCount) * (ocr ? 2 : 1);
 
     /// <summary>Parses and checks the blacklist; throws <see cref="ScanSetupException"/> naming the first bad rule.</summary>
     internal IReadOnlyList<BlacklistRule> ParseBlacklist()

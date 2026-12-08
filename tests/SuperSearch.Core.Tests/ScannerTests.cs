@@ -12,6 +12,7 @@ public class ScannerTests
         Terms = [new SearchTerm("Dolor"), new SearchTerm("Lorem Ipsum")],
         Blacklist = blacklist,
         OutputFolder = output,
+        Ocr = null, // OCR has its own tests; keep these deterministic and fast
     };
 
     /// <summary>A small tree that exercises every v0.0.1 code path.</summary>

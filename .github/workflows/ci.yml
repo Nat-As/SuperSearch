@@ -34,6 +34,28 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # OCR tests use the OCR engine built into Windows. Install its English language if the runner lacks it;
+      # when OCR is available the tests are required to run (SUPERSEARCH_REQUIRE_OCR=1), not silently skipped.
+      - name: Make sure Windows OCR is available
+        shell: powershell
+        run: |
+          function Test-Ocr {
+            try {
+              $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+              return [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages.Count -gt 0
+            } catch { return $false }
+          }
+          if (-not (Test-Ocr)) {
+            $cap = Get-WindowsCapability -Online | Where-Object Name -like 'Language.OCR*en-US*' | Select-Object -First 1
+            if ($cap) { "OCR capability: $($cap.Name) is $($cap.State)"; if ($cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name $cap.Name | Out-Null } }
+          }
+          if (Test-Ocr) {
+            Add-Content -Path $env:GITHUB_ENV -Value "SUPERSEARCH_REQUIRE_OCR=1" -Encoding ascii
+            "Windows OCR languages: " + (([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.LanguageTag }) -join ', ')
+          } else {
+            "::warning::Windows OCR is not available on this runner; OCR tests will pass without checking."
+          }
+
       - name: Build
         run: dotnet build SuperSearch.slnx -c Release
 

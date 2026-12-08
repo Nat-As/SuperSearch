@@ -1,6 +1,10 @@
 #:package PdfPig@0.1.16
+#:package System.Drawing.Common@10.0.0
+#pragma warning disable CA1416 // Windows-only tool
 // Builds a synthetic folder tree for demos, screenshots and benchmarks. Contains no real data.
 // Usage: dotnet run tools/make-demo.cs -- <target folder> [filler files, default 2000]
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO.Compression;
 using System.Text;
 using UglyToad.PdfPig.Content;
@@ -115,7 +119,11 @@ Docx(@"Projects\Atlas\Design\Design Notes.docx", Sentence(12), "Section 4: dolor
 Pptx(@"Projects\Atlas\Reviews\PDR Briefing.pptx", "Preliminary Design Review", Sentence(8), "Lorem ipsum walkthrough", "Questions");
 Xlsx(@"Projects\Atlas\Schedules\Tracker.xlsx", new[,] { { "Item", "Owner", "Status" }, { "Antenna test", "Ops", "Open" }, { "Consectetur update", "Systems", "Closed" } });
 Pdf(@"Projects\Beacon\Specs\Interface Spec.pdf", Sentence(10), "Frame format: lorem ipsum, agreed by all teams.");
-Pdf(@"Projects\Beacon\Specs\Scanned Memo.pdf", null, null);
+// Text that only OCR can find.
+ScannedPdf(@"Projects\Beacon\Specs\Scanned Memo.pdf", PictureBytes("MEMO  " + Sentence(10)), PictureBytes("Please return the signed consectetur form by Friday. " + Sentence(8)));
+Picture(@"Shared\Images\whiteboard.png", "Action items: dolor review on Friday; " + Sentence(6));
+PptxWithPicture(@"Projects\Atlas\Reviews\Kickoff.pptx", ["Kickoff", Sentence(6), "Roadmap"], 3, PictureBytes("Roadmap: lorem ipsum milestones for next year"));
+Photo(@"Shared\Images\team-photo.jpg");
 Text(@"Projects\Beacon\Notes\standup.txt", $"{Sentence(10)}\n{Sentence(7)}\nAction: send the DOLOR list to the vendor.\n");
 Text(@"Shared\Meeting Notes\2026-11-14.md", $"# Weekly\n\n{Sentence(14)}\n\n- Lorem\n  ipsum will attend (the phrase is split over two lines)\n");
 Text(@"Shared\Templates\dolor_template.txt", Sentence(20));
@@ -124,8 +132,6 @@ Text(@"Shared\Templates\dolor_template.txt", Sentence(20));
 Text(@"Shared\Notes\latin.txt", "dolorem doloribus loremipsum consecteturs\n");
 
 // Files that are reported rather than searched.
-File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(target, @"Shared\Images")).FullName, "whiteboard.png"),
-    [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52]);
 Zip(@"Shared\Archive\old-drafts.zip", new() { ["draft.txt"] = "lorem ipsum dolor" });
 
 // A folder the default blacklist excludes.
@@ -143,6 +149,9 @@ for (var i = 0; i < filler; i++)
         case 1:
             Pptx($@"{dir}\deck {i:00000}.pptx", Sentence(6), Sentence(12), Sentence(9));
             break;
+        case 3 when i % 100 == 3:
+            Picture($@"{dir}\scan {i:00000}.png", Sentence(14) + " " + Sentence(10));
+            break;
         case 2 when i % 50 == 2:
             Pdf($@"{dir}\form {i:00000}.pdf", Sentence(30), Sentence(30));
             break;
@@ -150,6 +159,85 @@ for (var i = 0; i < filler; i++)
             Text($@"{dir}\log {i:00000}.txt", string.Join('\n', Enumerable.Range(0, 200).Select(_ => Sentence(12))));
             break;
     }
+}
+
+void Picture(string rel, string text) => Write(rel, PictureBytes(text));
+
+// ---- pictures (only used for files with text that OCR must find) ----
+byte[] PictureBytes(string text)
+{
+    using var bmp = new Bitmap(1600, 260);
+    using (var g = Graphics.FromImage(bmp))
+    {
+        g.Clear(Color.White);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.DrawString(text, new Font("Segoe UI", 34, GraphicsUnit.Pixel), Brushes.Black, new RectangleF(30, 30, 1540, 200));
+    }
+
+    using var ms = new MemoryStream();
+    bmp.Save(ms, ImageFormat.Png);
+    return ms.ToArray();
+}
+
+void Write(string rel, byte[] bytes)
+{
+    var path = Path.Combine(target, rel);
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllBytes(path, bytes);
+}
+
+void Photo(string rel)
+{
+    using var bmp = new Bitmap(1200, 800);
+    using (var g = Graphics.FromImage(bmp))
+    {
+        using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, 1200, 800), Color.SkyBlue, Color.ForestGreen, 70f);
+        g.FillRectangle(brush, 0, 0, 1200, 800);
+        g.FillEllipse(Brushes.Gold, 900, 80, 160, 160);
+    }
+
+    using var ms = new MemoryStream();
+    bmp.Save(ms, ImageFormat.Jpeg);
+    Write(rel, ms.ToArray());
+}
+
+void ScannedPdf(string rel, params byte[][] pages)
+{
+    var builder = new PdfDocumentBuilder();
+    foreach (var png in pages)
+    {
+        builder.AddPage(PageSize.Letter).AddPng(png, new PdfRectangle(40, 560, 572, 646));
+    }
+
+    Write(rel, builder.Build());
+}
+
+void PptxWithPicture(string rel, string[] slides, int pictureSlide, byte[] png)
+{
+    var parts = new Dictionary<string, string> { ["[Content_Types].xml"] = Types };
+    var ids = new StringBuilder();
+    var rels = new StringBuilder();
+    for (var i = 0; i < slides.Length; i++)
+    {
+        ids.Append($"<p:sldId id=\"{256 + i}\" r:id=\"rId{i + 1}\"/>");
+        rels.Append($"<Relationship Id=\"rId{i + 1}\" Type=\"x\" Target=\"slides/slide{i + 1}.xml\"/>");
+        parts[$"ppt/slides/slide{i + 1}.xml"] = $"<p:sld xmlns:p=\"{P}\" xmlns:a=\"{A}\"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>{slides[i]}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>";
+    }
+
+    parts[$"ppt/slides/_rels/slide{pictureSlide}.xml.rels"] = $"<Relationships xmlns=\"{Rels}\"><Relationship Id=\"rId9\" Type=\"x\" Target=\"../media/image1.png\"/></Relationships>";
+    parts["ppt/presentation.xml"] = $"<p:presentation xmlns:p=\"{P}\" xmlns:r=\"{R}\"><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>";
+    parts["ppt/_rels/presentation.xml.rels"] = $"<Relationships xmlns=\"{Rels}\">{rels}</Relationships>";
+    var path = Path.Combine(target, rel);
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    foreach (var (name, content) in parts)
+    {
+        using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+        w.Write(content);
+    }
+
+    using var media = zip.CreateEntry("ppt/media/image1.png").Open();
+    media.Write(png);
 }
 
 Console.WriteLine($"Demo tree written to {target} ({filler} filler files).");

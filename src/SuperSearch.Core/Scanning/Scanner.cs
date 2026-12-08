@@ -3,6 +3,7 @@ using SuperSearch.Core.Extraction;
 using SuperSearch.Core.Filtering;
 using SuperSearch.Core.IO;
 using SuperSearch.Core.Matching;
+using SuperSearch.Core.Ocr;
 using SuperSearch.Core.Output;
 
 namespace SuperSearch.Core.Scanning;
@@ -26,6 +27,9 @@ public sealed class Scanner
     private readonly TermSet _terms;
     private readonly PathFilter _filter;
     private readonly IReadOnlyList<string> _roots;
+    private readonly OcrService? _ocr;
+    private readonly string _ocrStatus;
+    private readonly string _ocrUnavailableReason;
     private CsvLog? _results;
     private CsvLog? _skipped;
 
@@ -63,10 +67,27 @@ public sealed class Scanner
         _filter = new PathFilter(rules, always);
         _roots = ResolveRoots(options.Roots, _filter);
         OutputParent = output;
-        Session = new ScanSession(_terms.Terms, options.EffectiveWorkers, "");
+        if (options.Ocr is null)
+        {
+            _ocrStatus = "off";
+            _ocrUnavailableReason = "text recognition (OCR) is switched off";
+        }
+        else
+        {
+            _ocr = OcrService.TryCreate(options.Ocr, out _ocrStatus);
+            _ocrUnavailableReason = "OCR is not available on this PC";
+        }
+
+        Session = NewSession("");
     }
 
     public ScanSession Session { get; private set; }
+
+    /// <summary>Whether text in pictures will be read, in words for the user.</summary>
+    public string OcrStatus => _ocrStatus;
+
+    private ScanSession NewSession(string runFolder) =>
+        new(_terms.Terms, _options.EffectiveWorkers(_ocr is not null), runFolder) { Ocr = _ocr, OcrStatus = _ocrStatus };
 
     internal string OutputParent { get; }
 
@@ -76,22 +97,24 @@ public sealed class Scanner
     public async Task<ScanSession> RunAsync(CancellationToken cancellationToken = default)
     {
         var runFolder = OutputFiles.CreateRunFolder(OutputParent, DateTime.Now);
-        Session = new ScanSession(_terms.Terms, _options.EffectiveWorkers, runFolder);
+        Session = NewSession(runFolder);
         var session = Session;
         session.StartClock();
         using var summaryTimer = new Timer(_ => SaveSummary(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
         try
         {
-            _results = new CsvLog(session.ResultsPath, "Folder", "File", "Term", "Location", "Type", "Size (bytes)", "Modified", "Full path");
-            _skipped = new CsvLog(session.SkippedPath, "Folder", "File", "Status", "Reason", "Size (bytes)", "Full path");
+            _results = new CsvLog(session.ResultsPath, flushEachRow: true, "Folder", "File", "Term", "Location", "Type", "Size (bytes)", "Modified", "Full path");
+            _skipped = new CsvLog(session.SkippedPath, flushEachRow: false, "Folder", "File", "Status", "Reason", "Size (bytes)", "Full path");
 
             session.Phase = ScanPhase.Planning;
             await Task.Run(() => Plan(session, cancellationToken), cancellationToken).ConfigureAwait(false);
 
             session.Phase = ScanPhase.Searching;
             var channel = Channel.CreateBounded<FileJob>(new BoundedChannelOptions(4096) { SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
-            var workers = Enumerable.Range(0, _options.EffectiveWorkers)
-                .Select(i => Task.Run(() => WorkerAsync(i, channel.Reader, session, cancellationToken), cancellationToken))
+            // Dedicated threads: OCR waits synchronously, and blocking pool threads could starve the
+            // asynchronous completions that OCR itself relies on.
+            var workers = Enumerable.Range(0, session.ActiveFiles.Length)
+                .Select(i => Task.Factory.StartNew(() => Worker(i, channel.Reader, session, cancellationToken), cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default))
                 .ToArray();
             try
             {
@@ -328,9 +351,9 @@ public sealed class Scanner
 
     // ------------------------------------------------------------------ searching (consumers)
 
-    private async Task WorkerAsync(int slot, ChannelReader<FileJob> reader, ScanSession session, CancellationToken ct)
+    private void Worker(int slot, ChannelReader<FileJob> reader, ScanSession session, CancellationToken ct)
     {
-        await foreach (var job in reader.ReadAllAsync(ct).ConfigureAwait(false))
+        foreach (var job in reader.ReadAllAsync(ct).ToBlockingEnumerable(ct))
         {
             session.ActiveFiles[slot] = job.File.FullName;
             try
@@ -369,7 +392,7 @@ public sealed class Scanner
             return;
         }
 
-        var ctx = new SearchContext(_terms, _options.AllHits, ct);
+        var ctx = new SearchContext(_terms, _options.AllHits, ct) { Ocr = _ocr, OcrUnavailableReason = _ocrUnavailableReason };
         var ext = Path.GetExtension(path).ToLowerInvariant();
         var type = ext.Length > 1 ? ext[1..] : "(none)";
         if (_options.MatchFileNames)
@@ -451,7 +474,7 @@ public sealed class Scanner
                 PdfExtractor.Extract(stream, ctx);
                 return null;
             case FileKind.Image:
-                return "picture (OCR is not in this version)";
+                return SearchPicture(stream, ext, ctx);
             case FileKind.OleCompound:
                 return ext switch
                 {
@@ -467,6 +490,32 @@ public sealed class Scanner
             default:
                 return $"binary file type not supported ({(ext.Length > 0 ? ext : "no extension")})";
         }
+    }
+
+    private const long MaxPictureFileBytes = 512L * 1024 * 1024;
+
+    /// <summary>Reads a picture file with OCR. Returns null when read, or why it was not.</summary>
+    private static string? SearchPicture(Stream stream, string ext, SearchContext ctx)
+    {
+        if (ctx.Ocr is null)
+        {
+            return "picture not read: " + ctx.OcrUnavailableReason;
+        }
+
+        if (stream.Length > MaxPictureFileBytes)
+        {
+            return "picture too large to read with OCR";
+        }
+
+        stream.Position = 0;
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return ctx.Ocr.Search(bytes, ctx, "Picture") switch
+        {
+            OcrOutcome.Unsupported => $"picture format Windows cannot decode ({(ext.Length > 0 ? ext : "no extension")})",
+            OcrOutcome.Failed => throw new ExtractionException("OCR failed or took too long"),
+            _ => null,
+        };
     }
 
     private void Finish(ScanSession session, string path, SearchContext ctx, string type, long size, DateTime modified, string? skipReason)
@@ -519,8 +568,11 @@ public sealed class Scanner
     /// <summary>Groups detailed notes into a few reasons for the summary.</summary>
     private static string Generalize(string note) => note switch
     {
-        _ when note.Contains("need OCR", StringComparison.Ordinal) => "PDF pages without text (need OCR, not in this version)",
-        _ when note.Contains("pictures", StringComparison.Ordinal) || note.Contains("picture(s)", StringComparison.Ordinal) => "pictures inside the document (OCR is not in this version)",
+        _ when note.Contains("no text layer", StringComparison.Ordinal) => "PDF pages without text not read (OCR off or unavailable)",
+        _ when note.Contains("whose text was not read", StringComparison.Ordinal) || note.Contains("picture(s) were not read", StringComparison.Ordinal) => "pictures inside the document not read (OCR off or unavailable)",
+        _ when note.Contains("vector picture", StringComparison.Ordinal) => "vector pictures (EMF/WMF) not read",
+        _ when note.Contains("could not be read by OCR", StringComparison.Ordinal) || note.Contains("OCR could not read", StringComparison.Ordinal) => "pictures or pages OCR could not read",
+        _ when note.Contains("could not be rendered", StringComparison.Ordinal) => "PDF pages that could not be rendered for OCR",
         _ when note.Contains("raw text", StringComparison.Ordinal) => "email searched as raw text",
         _ => "part of the document could not be read",
     };

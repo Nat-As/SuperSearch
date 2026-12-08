@@ -61,10 +61,12 @@ under `C:\Program Files`, settings go to `%APPDATA%\SuperSearch` instead).
    | `Lorem` | Match upper/lower case on | `Lorem` | `lorem`, `LOREM` |
    | `lorem ipsum` | (any) | `lorem ipsum`, `Lorem  Ipsum`, `lorem-ipsum`, `lorem` at the end of a line and `ipsum` at the start of the next | `loremipsum` |
 
-   - **Also look in file names** (on by default): also lists files whose *name* contains a term,
-     such as `dolor_template.txt`.
-   - **List every match**: normally each file is listed once, at its first match. Turn this on to
-     list every term in every place it appears.
+   - **Read text in pictures and scanned PDFs (OCR)** (on by default): see [Text in pictures](#text-in-pictures-ocr).
+   - **More options**:
+     - **Also look in file names** (on): also lists files whose *name* contains a term, such as `dolor_template.txt`.
+     - **List every match** (off): normally each file is listed once, at its first match. Turn this on to
+       list every term in every place it appears.
+     - **Try harder on faint, small or sideways text** (on): see below.
 3. **Search**: choose where to save results (default: `Documents\SuperSearch`) and click
    **Start search**. You can keep working while it runs, or click **Stop** at any time.
 
@@ -72,6 +74,8 @@ under `C:\Program Files`, settings go to `%APPDATA%\SuperSearch` instead).
 
 Matches appear in the **Results** tab as they are found. **Where in the file** tells you where to look:
 for example *Page 4*, *Slide 3 notes*, *Sheet 'Budget'!B7*, *Body, paragraph 12*, *Header* or *Line 210*.
+Matches found by reading pictures end in **(OCR)**, for example *Picture (OCR)*, *Page 2 (OCR)* or
+*Slide 3 picture (OCR)*.
 Double-click a row to open the file, or right-click it for **Show in folder** and **Copy full path**.
 
 Every search also saves a folder of results (click **Open results folder**):
@@ -95,8 +99,28 @@ the totals so far, and the files being searched right now.
 ![The Not searched tab](docs/screenshots/4-not-searched.png)
 
 Nothing is skipped silently. The **Not searched** tab (and `skipped.csv`) lists every file that could
-not be fully searched, with the reason: for example pictures, scanned PDF pages, zip archives,
-password-protected files, or folders you could not open.
+not be fully searched, with the reason: for example zip archives, password-protected files, picture
+formats Windows cannot open, or folders you could not open.
+
+### Text in pictures (OCR)
+
+SuperSearch reads the text in:
+
+- pictures: `.png`, `.jpg`/`.jpeg`, `.gif`, `.bmp`, `.tif`/`.tiff` (up to 100 pages), and `.webp`/`.heic` where Windows can open them;
+- PDF pages that are scanned, and pictures placed on PDF pages;
+- pictures inside PowerPoint, Word and Excel files (and OpenDocument).
+
+It uses the text recognition built into Windows, so there is nothing extra to install. The line under the
+**Read text in pictures** box shows the language it reads (normally your Windows language). If it says no
+OCR language is installed, open **Settings > Time & language > Language & region**, add or open your language
+and choose **Optical character recognition**, then restart SuperSearch.
+
+**Try harder on faint, small or sideways text** reads a picture again (turned, with more contrast, and
+enlarged) when nothing was found in it the first time. This finds more, but searching many photos takes longer.
+Untick it in **More options** for speed.
+
+Limits: very small text (about 8 pixels high) can't be read, and pictures stored as drawings (EMF/WMF, often
+found in older Office files) are listed under **Not searched**.
 
 ### Blacklist: folders to never search
 
@@ -119,11 +143,11 @@ blacklist with colleagues.
 
 | Searched | Listed under "Not searched" for now |
 |---|---|
-| Word, Excel, PowerPoint (`.docx` `.xlsx` `.pptx` and macro/template versions), including headers, footers, notes, comments, charts and documents embedded inside them | Text inside pictures, and scanned PDF pages (text recognition is coming in a later version) |
-| PDF text, page comments and document properties | Old Office formats (`.doc` `.xls` `.ppt`) and Outlook `.msg` |
-| OpenDocument (`.odt` `.ods` `.odp`) | Inside `.zip`, `.7z` and other archives |
-| Text and code files of any kind, in any common encoding | Password-protected files |
-| File names | Online-only OneDrive/SharePoint files (opening them would download them) |
+| Word, Excel, PowerPoint (`.docx` `.xlsx` `.pptx` and macro/template versions), including headers, footers, notes, comments, charts, the pictures in them, and documents embedded inside them | Old Office formats (`.doc` `.xls` `.ppt`) and Outlook `.msg` |
+| PDF text, scanned pages, pictures on pages, page comments and document properties | Inside `.zip`, `.7z` and other archives |
+| Pictures (`.png` `.jpg` `.gif` `.bmp` `.tif` and more), read with OCR | Password-protected files |
+| OpenDocument (`.odt` `.ods` `.odp`) | Drawings stored as EMF/WMF pictures |
+| Text and code files of any kind, in any common encoding, and file names | Online-only OneDrive/SharePoint files (opening them would download them) |
 
 ## Command line
 
@@ -133,7 +157,8 @@ The zip also contains `SuperSearch.Cli.exe` for scripts and scheduled tasks:
 .\SuperSearch.Cli.exe --folder "D:\Projects" --term dolor --term "lorem ipsum" --exclude "**\Archive" --out "D:\Results"
 ```
 
-Run `.\SuperSearch.Cli.exe --help` for all options. It uses the same blacklist defaults as the window.
+Run `.\SuperSearch.Cli.exe --help` for all options. It uses the same blacklist defaults as the window, and reads
+text in pictures unless you add `--no-ocr` (or `--fast-ocr` for a single pass per picture).
 
 ## Problems and ideas
 

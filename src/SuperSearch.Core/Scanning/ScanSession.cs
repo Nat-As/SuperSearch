@@ -70,6 +70,18 @@ public sealed class ScanSession
 
     public IReadOnlyList<SearchTerm> Terms { get; }
 
+    internal global::SuperSearch.Core.Ocr.OcrService? Ocr { get; init; }
+
+    /// <summary>"off", a description of the OCR engine, or why OCR is not available.</summary>
+    public string OcrStatus { get; init; } = "off";
+
+    public bool OcrEnabled => Ocr is not null;
+
+    /// <summary>Pictures, frames and PDF pages read with OCR (each counted once, however many passes).</summary>
+    public long PicturesRead => Ocr?.PicturesRead ?? 0;
+
+    public long OcrFailures => Ocr?.Failures ?? 0;
+
     public DateTime StartedLocal { get; }
 
     public string RunFolder { get; }

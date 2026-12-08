@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 using SuperSearch.Core.Matching;
+using SuperSearch.Core.Ocr;
 
 namespace SuperSearch.Core.Extraction;
 
@@ -134,27 +135,106 @@ public static class PackageExtractor
 
         if (!ctx.Done)
         {
+            SearchPictures(entries.Values, names, ctx, prefix);
+        }
+
+        if (!ctx.Done)
+        {
             SearchEmbedded(entries.Values, ctx, prefix, depth);
         }
 
         return Result.Searched;
     }
 
+    private const long MaxPictureBytes = 128L * 1024 * 1024;
+    private static readonly HashSet<string> VectorPictureExtensions = new(StringComparer.OrdinalIgnoreCase) { ".emf", ".wmf", ".emz", ".wmz" };
+
+    private static bool IsPicture(string path) =>
+        path.Contains("/media/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("Pictures/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads text in pictures (slides, documents, sheets) with OCR, in slide order.</summary>
+    private static void SearchPictures(IEnumerable<ZipArchiveEntry> entries, PartNames names, SearchContext ctx, string prefix)
+    {
+        var pictures = entries
+            .Where(e => IsPicture(e.FullName.Replace('\\', '/')) && e.Length > 0)
+            .Select(e => (Entry: e, Path: e.FullName.Replace('\\', '/'), Ext: Path.GetExtension(e.FullName)))
+            .Where(p => FileClassifier.ImageExtensions.Contains(p.Ext))
+            .OrderBy(p => names.MediaOrder(p.Path))
+            .ThenBy(p => p.Path, NaturalComparer.Instance)
+            .ToList();
+        if (pictures.Count == 0)
+        {
+            return;
+        }
+
+        var vector = pictures.Count(p => VectorPictureExtensions.Contains(p.Ext));
+        if (vector > 0)
+        {
+            ctx.Note($"{prefix}{vector} vector picture(s) (EMF/WMF) were not read");
+        }
+
+        var raster = pictures.Where(p => !VectorPictureExtensions.Contains(p.Ext)).ToList();
+        if (raster.Count == 0)
+        {
+            return;
+        }
+
+        if (ctx.Ocr is null)
+        {
+            ctx.Note($"{prefix}{raster.Count} picture(s) were not read: {ctx.OcrUnavailableReason}");
+            return;
+        }
+
+        int unreadable = 0;
+        foreach (var (entry, path, _) in raster)
+        {
+            ctx.CancellationToken.ThrowIfCancellationRequested();
+            if (entry.Length > MaxPictureBytes)
+            {
+                unreadable++;
+                continue;
+            }
+
+            byte[] bytes;
+            try
+            {
+                using var source = entry.Open();
+                using var copy = new MemoryStream((int)entry.Length);
+                source.CopyTo(copy);
+                bytes = copy.ToArray();
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException)
+            {
+                unreadable++;
+                continue;
+            }
+
+            if (ctx.Ocr.Search(bytes, ctx, prefix + names.DescribeMedia(path)) is OcrOutcome.Failed or OcrOutcome.Unsupported)
+            {
+                unreadable++;
+            }
+
+            if (ctx.Done)
+            {
+                return;
+            }
+        }
+
+        if (unreadable > 0)
+        {
+            ctx.Note($"{prefix}{unreadable} picture(s) could not be read by OCR");
+        }
+    }
+
     private static void SearchEmbedded(IEnumerable<ZipArchiveEntry> entries, SearchContext ctx, string prefix, int depth)
     {
-        var images = 0;
         var objects = 0;
         foreach (var entry in entries)
         {
             var path = entry.FullName.Replace('\\', '/');
             var ext = Path.GetExtension(path);
-            if (path.Contains("/media/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("Pictures/", StringComparison.OrdinalIgnoreCase))
+            if (IsPicture(path))
             {
-                if (FileClassifier.ImageExtensions.Contains(ext) && entry.Length >= 2048)
-                {
-                    images++;
-                }
-
                 continue;
             }
 
@@ -197,11 +277,6 @@ public static class PackageExtractor
             {
                 return;
             }
-        }
-
-        if (images > 0)
-        {
-            ctx.Note($"{prefix}{images} embedded picture(s) were not searched (OCR is not in this version)");
         }
 
         if (objects > 0)
@@ -522,6 +597,7 @@ public static class PackageExtractor
         private readonly PackageType _type;
         private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _worksheets = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, int> _mediaOrder = new(StringComparer.OrdinalIgnoreCase);
 
         public PartNames(PackageType type, Dictionary<string, ZipArchiveEntry> entries)
         {
@@ -544,6 +620,12 @@ public static class PackageExtractor
         }
 
         public bool IsWorksheet(string path) => _worksheets.Contains(path);
+
+        /// <summary>Sort key so pictures are read in slide order (pictures not on a slide come last).</summary>
+        public int MediaOrder(string path) => _mediaOrder.TryGetValue(path, out var n) ? n : int.MaxValue;
+
+        public string DescribeMedia(string path) =>
+            _names.TryGetValue(path, out var name) ? name : $"Picture {Path.GetFileName(path)}";
 
         public bool IsMainText(string path) =>
             _type == PackageType.Word ? path.StartsWith("word/", StringComparison.OrdinalIgnoreCase) : path.Equals("content.xml", StringComparison.OrdinalIgnoreCase);
@@ -607,11 +689,12 @@ public static class PackageExtractor
                         _ when folder.EndsWith("charts", StringComparison.Ordinal) => "chart",
                         _ when folder.EndsWith("diagrams", StringComparison.Ordinal) => "SmartArt",
                         _ when folder.EndsWith("comments", StringComparison.Ordinal) => "comments",
+                        _ when folder.EndsWith("media", StringComparison.Ordinal) => "picture",
                         _ => null,
                     };
-                    if (label is not null)
+                    if (label is not null && _names.TryAdd(target, $"Slide {number} {label}") && label == "picture")
                     {
-                        _names.TryAdd(target, $"Slide {number} {label}");
+                        _mediaOrder[target] = number;
                     }
                 }
             }

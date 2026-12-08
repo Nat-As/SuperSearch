@@ -29,6 +29,12 @@ public sealed class AppSettings
 
     public bool MatchFileNames { get; set; } = true;
 
+    /// <summary>Read text in pictures, scanned PDF pages and pictures inside documents.</summary>
+    public bool OcrEnabled { get; set; } = true;
+
+    /// <summary>Extra OCR passes for faint, small or sideways text in pictures where nothing was found.</summary>
+    public bool OcrThorough { get; set; } = true;
+
     public List<BlacklistEntry> Blacklist { get; set; } = DefaultBlacklist.Rules.Select(r => new BlacklistEntry { Text = r }).ToList();
 
     public string OutputFolder { get; set; } = DefaultOutputFolder;

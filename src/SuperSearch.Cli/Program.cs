@@ -1,6 +1,7 @@
 using System.Globalization;
 using SuperSearch.Core.Filtering;
 using SuperSearch.Core.Matching;
+using SuperSearch.Core.Ocr;
 using SuperSearch.Core.Output;
 using SuperSearch.Core.Scanning;
 
@@ -26,6 +27,9 @@ internal static class Program
           --part-words             Match inside words too ("secret" finds "secretary").
           --all-hits               Record every term/location, not just each file's first hit.
           --no-file-names          Do not match terms against file names.
+          --no-ocr                 Do not read text in pictures and scanned PDF pages.
+          --fast-ocr               One OCR pass per picture (skip the extra passes for faint,
+                                   small or sideways text).
           --workers <n>            Parallel workers (default: one per logical processor).
           --profile <file>         Load settings saved by the SuperSearch window (or written by hand).
           --help                   Show this help.
@@ -75,6 +79,7 @@ internal static class Program
             }
         };
 
+        Console.WriteLine("Text in pictures (OCR): " + scanner.OcrStatus);
         var run = scanner.RunAsync(cts.Token);
         var interactive = !Console.IsOutputRedirected;
         var lastPrint = DateTime.MinValue;
@@ -209,6 +214,12 @@ internal static class Program
                 case "--all-hits":
                     settings.AllHits = true;
                     break;
+                case "--no-ocr":
+                    settings.OcrEnabled = false;
+                    break;
+                case "--fast-ocr":
+                    settings.OcrThorough = false;
+                    break;
                 case "--no-file-names":
                     settings.MatchFileNames = false;
                     break;
@@ -244,6 +255,7 @@ internal static class Program
             AlsoExclude = [SettingsStore.Folder],
             AllHits = settings.AllHits,
             MatchFileNames = settings.MatchFileNames,
+            Ocr = settings.OcrEnabled ? new OcrSettings { Thorough = settings.OcrThorough } : null,
             Workers = settings.Workers,
             MaxFileBytes = settings.MaxFileMegabytes * 1024L * 1024,
         };

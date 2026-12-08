@@ -55,6 +55,8 @@ public static class SummaryWriter
         sb.AppendLine(c, $"  Folders traversed:        {s.DirectoriesTraversed:N0}");
         sb.AppendLine(c, $"  Folders excluded:         {s.DirectoriesExcluded:N0}");
         sb.AppendLine(c, $"  Folders unreadable:       {s.DirectoriesUnreadable:N0}");
+        sb.AppendLine(c, $"  Pictures/pages read (OCR): {s.PicturesRead:N0}   (OCR failures: {s.OcrFailures:N0})");
+        sb.AppendLine(c, $"  Text recognition (OCR):   {s.OcrStatus}");
         sb.AppendLine();
         sb.AppendLine("NOT FULLY SEARCHED, BY REASON (every file and folder is listed in skipped.csv)");
         var reasons = s.SkipReasons.OrderByDescending(r => r.Value).ToList();

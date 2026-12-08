@@ -23,6 +23,27 @@ public partial class App : Application
         window.Show();
     }
 
+    /// <summary>
+    /// Ends the process as soon as the window has closed. Windows' built-in PDF renderer (used to OCR
+    /// scanned pages) deadlocks against WPF's graphics stack while system DLLs unload during a normal
+    /// exit, leaving an invisible process behind. Everything is already saved by now (settings on
+    /// closing; results, skipped list and summary when the search ends), so skipping the unload is safe.
+    /// See docs/decisions.md.
+    /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+        Console.Out.Flush();
+        TerminateProcess(GetCurrentProcess(), (uint)e.ApplicationExitCode);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         MessageBox.Show(

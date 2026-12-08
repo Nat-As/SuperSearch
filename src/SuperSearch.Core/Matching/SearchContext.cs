@@ -22,6 +22,12 @@ public sealed class SearchContext
 
     public TermSet Terms { get; }
 
+    /// <summary>Reads text in pictures; null when OCR is switched off or not available.</summary>
+    public global::SuperSearch.Core.Ocr.OcrService? Ocr { get; init; }
+
+    /// <summary>Why OCR is not available, for notes ("switched off", "no OCR language", ...).</summary>
+    public string OcrUnavailableReason { get; init; } = "text recognition (OCR) is switched off";
+
     public bool AllHits { get; }
 
     public CancellationToken CancellationToken { get; }

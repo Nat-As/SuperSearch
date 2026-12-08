@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SuperSearch.Core.Filtering;
 using SuperSearch.Core.Matching;
+using SuperSearch.Core.Ocr;
 using SuperSearch.Core.Output;
 using SuperSearch.Core.Scanning;
 
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         FolderTree.ItemsSource = _tree;
         ActiveList.ItemsSource = _active;
         _timer.Tick += (_, _) => Refresh();
+        CheckOcr();
         LoadSettings(startup.ScreenshotFolder is null ? SettingsStore.Load() : new AppSettings());
         if (startup.ScreenshotFolder is not null)
         {
@@ -81,6 +83,9 @@ public partial class MainWindow : Window
         WholeWordsBox.IsChecked = s.WholeWords;
         FileNamesBox.IsChecked = s.MatchFileNames;
         AllHitsBox.IsChecked = s.AllHits;
+        _loadedOcrEnabled = s.OcrEnabled;
+        OcrBox.IsChecked = s.OcrEnabled && _ocrAvailable;
+        OcrThoroughBox.IsChecked = s.OcrThorough;
         OutputBox.Text = string.IsNullOrWhiteSpace(s.OutputFolder) ? AppSettings.DefaultOutputFolder : s.OutputFolder;
         SetBlacklist(s.Blacklist);
         _workers = s.Workers;
@@ -98,6 +103,8 @@ public partial class MainWindow : Window
         WholeWords = WholeWordsBox.IsChecked == true,
         MatchFileNames = FileNamesBox.IsChecked == true,
         AllHits = AllHitsBox.IsChecked == true,
+        OcrEnabled = OcrBox.IsChecked == true || !_ocrAvailable && _loadedOcrEnabled,
+        OcrThorough = OcrThoroughBox.IsChecked == true,
         Blacklist = _blacklist.Select(b => b.ToEntry()).ToList(),
         OutputFolder = OutputBox.Text.Trim(),
         Workers = _workers,
@@ -139,7 +146,7 @@ public partial class MainWindow : Window
             _cts?.Cancel();
             try
             {
-                _run.Wait(TimeSpan.FromSeconds(5));
+                _run.Wait(TimeSpan.FromSeconds(15)); // results.csv is written row by row, so nothing found so far is lost
             }
             catch (AggregateException)
             {
@@ -150,6 +157,34 @@ public partial class MainWindow : Window
         CommitGridEdits();
         SaveSettings();
         base.OnClosing(e);
+    }
+
+    // ------------------------------------------------------------------ OCR
+
+    private bool _ocrAvailable = true;
+    private bool _loadedOcrEnabled = true;
+
+    /// <summary>Finds out once whether Windows can read text in pictures, and says so under the checkbox.</summary>
+    private void CheckOcr()
+    {
+        var service = OcrService.TryCreate(new OcrSettings(), out var status);
+        _ocrAvailable = service is not null;
+        OcrStatusText.Text = _ocrAvailable ? $"Uses the text recognition built into Windows ({service!.Language})." : status;
+        if (!_ocrAvailable)
+        {
+            OcrBox.IsChecked = false;
+            OcrBox.IsEnabled = false;
+        }
+
+        OcrBox_Changed(this, new RoutedEventArgs());
+    }
+
+    private void OcrBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (OcrThoroughBox is not null)
+        {
+            OcrThoroughBox.IsEnabled = OcrBox.IsChecked == true;
+        }
     }
 
     // ------------------------------------------------------------------ step 1: folders
@@ -257,6 +292,7 @@ public partial class MainWindow : Window
             AlsoExclude = [SettingsStore.Folder],
             AllHits = settings.AllHits,
             MatchFileNames = settings.MatchFileNames,
+            Ocr = OcrBox.IsChecked == true ? new OcrSettings { Thorough = settings.OcrThorough } : null,
             Workers = settings.Workers,
             MaxFileBytes = settings.MaxFileMegabytes * 1024L * 1024,
         };
@@ -400,6 +436,7 @@ public partial class MainWindow : Window
             ("Folders", s?.DirectoriesTraversed ?? 0),
             ("Folders excluded", s?.DirectoriesExcluded ?? 0),
             ("Unreadable folders", s?.DirectoriesUnreadable ?? 0),
+            ("Pictures read (OCR)", s?.PicturesRead ?? 0),
         ];
         if (TallyPanel.Children.Count == 0)
         {
