@@ -105,7 +105,7 @@ public class MailReaderTests
 
     // ------------------------------------------------------------------ .eml
 
-    private static byte[] Eml(string text) => Encoding.UTF8.GetBytes(text.Replace("\n", "\r\n", StringComparison.Ordinal));
+    private static byte[] Eml(string text) => Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal));
 
     [Fact]
     public void Eml_quoted_printable_body_in_latin1()
@@ -177,6 +177,13 @@ public class MailReaderTests
         Assert.Equal(["plain version"], message.BodyTexts.Select(b => b.Trim()));
         var ctx = Search(eml, "fw.eml");
         Assert.Equal("Attachment 'attached email.eml' > Email subject", Assert.Single(ctx.Hits).Location);
+    }
+
+    [Fact]
+    public void Eml_with_doubled_carriage_returns_keeps_its_headers()
+    {
+        var eml = Encoding.UTF8.GetBytes("From: a@example.com\r\r\nSubject: the consectetur plan\r\r\nMIME-Version: 1.0\r\r\n\r\r\nbody\r\r\n");
+        Assert.Equal("Email subject", Assert.Single(Search(eml, "double.eml").Hits).Location);
     }
 
     [Fact]

@@ -329,7 +329,8 @@ Do these in order. Each milestone ends green (build + tests) and is committed on
 
 - v0.0.1 (2026-12-08): first public release.
 - v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
-- v0.4.0 (2026-12-08): own .msg/.eml reader replaces MsgReader (and its Windows App SDK chain); compressed-RTF bodies, embedded messages, OLE packages, code pages. 158 tests. User to test with real emails.
+- v0.4.1 (2026-12-08): own .msg/.eml reader replaces MsgReader (and its Windows App SDK chain); compressed-RTF bodies, embedded messages, OLE packages, code pages; "\r\r\n" line breaks in .eml. 159 tests. User to test with real emails.
+- v0.4.0: tagged but **not released** (2 tests failed in CI because the test file had CRLF endings; fixing them exposed the "\r\r\n" parser bug). Lesson: CI checks out with CRLF; test fixtures must not depend on their own source line endings.
 - v0.3.0 (2026-12-08, released): optional Tesseract engine (auto-detected; README "Optional dependency"); CI installs Tesseract via choco for tests (`SUPERSEARCH_REQUIRE_TESSERACT=1`). 145 tests.
 - v0.2.0 (2026-12-08, released): email search (.msg/.eml + attachments incl. OCR), Outlook stores blacklisted by default, settings v2 upgrade, `ContentSearcher` refactor. 138 tests.
 - v0.1.0 (2026-12-08, pushed, never released separately; shipped in v0.2.0): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).

@@ -247,21 +247,25 @@ public sealed partial class MimeMessage
         return i < 0 ? end : pos + i;
     }
 
+    /// <summary>
+    /// Skips one line break: CRLF, LF, a lone CR, or a run of CRs before a LF ("\r\r\n", found in mail that
+    /// was converted twice), which must not be read as an empty line (it would end the headers early).
+    /// </summary>
     private static int SkipLineEnd(byte[] data, int lineEnd, int end)
     {
-        if (lineEnd < end && data[lineEnd] == '\r')
+        var i = lineEnd;
+        while (i < end && data[i] == '\r')
         {
-            lineEnd++;
+            i++;
         }
 
-        if (lineEnd < end && data[lineEnd] == '\n')
+        if (i < end && data[i] == '\n')
         {
-            lineEnd++;
+            return i + 1;
         }
 
-        return lineEnd;
+        return i > lineEnd ? lineEnd + 1 : lineEnd; // CRs without a LF: each one is a line break
     }
-
     // ------------------------------------------------------------------ decoding
 
     /// <summary>Header bytes: UTF-8 when valid (RFC 6532), otherwise Latin-1.</summary>
