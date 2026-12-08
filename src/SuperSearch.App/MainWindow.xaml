@@ -77,6 +77,9 @@
                         <CheckBox x:Name="AllHitsBox" Content="List every match (default: each file once)" Margin="0,4,0,0" />
                         <CheckBox x:Name="OcrThoroughBox" Content="Try harder on faint, small or sideways text in pictures" Margin="0,4,0,0" IsChecked="True"
                                   ToolTip="Pictures where nothing was found are read again: rotated, with more contrast, and enlarged. Slower on folders of photos." />
+                        <CheckBox x:Name="TesseractBox" Content="Also use Tesseract OCR when it is installed" Margin="0,4,0,0" IsChecked="True"
+                                  ToolTip="Tesseract reads faint, noisy and badly compressed pictures that Windows OCR misses. It is used only for pictures where Windows OCR found nothing." />
+                        <TextBlock x:Name="TesseractStatusText" Style="{StaticResource Hint}" Margin="28,0,0,0" />
                     </StackPanel>
                 </Expander>
             </StackPanel>

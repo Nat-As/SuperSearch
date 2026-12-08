@@ -75,7 +75,8 @@ SuperSearch must run by unzipping and double-clicking, as a standard user, on a 
   services, scheduled tasks, shell extensions or file associations.
 - Settings: portable `SuperSearch.settings\` next to the exe when writable, else `%APPDATA%\SuperSearch`.
   Nothing may write next to the exe except that folder.
-- Bundled tools (Tesseract, later) run from the app folder as the current user; no PATH changes.
+- No bundled tools. Optional external tools the user installed themselves (Tesseract) may be detected and used,
+  but SuperSearch must work fully without them and never install or download anything.
 - Enforced by `StandaloneTests` (manifest, shared manifest, self-contained publish flags, settings fallback).
 
 ### R7. Version numbers (user requirement)
@@ -137,8 +138,11 @@ Design the engine as a library so the GUI and CLI are thin. Per-file pipeline:
   nothing: rotations 270/90/180 when < 3 real words were read, contrast stretch, 2x enlargement (≤ 2,500 px).
   Office pictures (`*/media/*`, ODF `Pictures/`) are read after the text parts, in slide order, located as
   "Slide N picture (OCR)" or "Picture <name> (OCR)". EMF/WMF are reported, not read. OCR engines are created on
-  MTA threads only. Tesseract was evaluated and rejected for now (GPL libjbig in the UB Mannheim build; see
-  the decision record); add it later as a second engine behind `OcrService` if needed.
+  MTA threads only. **Tesseract** (v0.3.0) is an optional second engine (`Ocr/TesseractEngine.cs`): used
+  automatically when the user has installed it, on pictures where Windows OCR found nothing; never bundled (GPL
+  libjbig in the Windows build). PGM via stdin (UTF-8 **without BOM**), psm 3, `OMP_THREAD_LIMIT=1`,
+  below-normal priority, killed on timeout or stop. Hits are labelled "(Tesseract OCR)". Engines live behind
+  `OcrService` (`WindowsOcrEngine`, `TesseractEngine`); `OcrSettings.UseWindowsOcr=false` = Tesseract only.
 - **WPF exit hang workaround**: after `Windows.Data.Pdf` was used, the WPF process could deadlock while
   system DLLs unloaded. `App.OnExit` calls `TerminateProcess`. Everything must therefore be on disk before the
   window closes: settings are saved in `OnClosing`, `results.csv` is flushed row by row, and the skipped list
@@ -282,6 +286,7 @@ Planned additions: `src/SuperSearch.Core/Ocr/`, `tests/SuperSearch.Benchmarks/`,
 - Warnings are errors; nullable on. `dotnet test` must pass; read-only invariant test must pass.
 - OCR tests (`OcrTests`) pass vacuously on a PC without a Windows OCR language unless `SUPERSEARCH_REQUIRE_OCR=1`;
   run them with it set locally (`$env:SUPERSEARCH_REQUIRE_OCR=1`). CI sets it once it has made sure OCR exists.
+- Same for `TesseractTests` with `SUPERSEARCH_REQUIRE_TESSERACT=1` (CI installs Tesseract with choco, tests only).
 - Never "fix" a failing test by weakening it; investigate.
 
 ## Build, test, run
@@ -326,8 +331,9 @@ Do these in order. Each milestone ends green (build + tests) and is committed on
 
 - v0.0.1 (2026-12-08): first public release.
 - v0.0.2 (2026-12-08): app icon in both exes, window and header; stable asset name; README badges and Download section at the top.
-- v0.2.0 (2026-12-08, pushed, not released): email search (.msg/.eml + attachments incl. OCR), Outlook stores blacklisted by default, settings v2 upgrade, `ContentSearcher` refactor. 138 tests.
-- v0.1.0 (2026-12-08, pushed, not released): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
+- v0.3.0 (2026-12-08): optional Tesseract engine (auto-detected; README "Optional dependency"); CI installs Tesseract via choco for tests (`SUPERSEARCH_REQUIRE_TESSERACT=1`). 145 tests.
+- v0.2.0 (2026-12-08, released): email search (.msg/.eml + attachments incl. OCR), Outlook stores blacklisted by default, settings v2 upgrade, `ContentSearcher` refactor. 138 tests.
+- v0.1.0 (2026-12-08, pushed, never released separately; shipped in v0.2.0): OCR of pictures, scanned/picture PDF pages and Office pictures (Windows OCR); More options expander; results.csv flushed per row; exit-hang workaround; CI installs Windows OCR and requires OCR tests (`SUPERSEARCH_REQUIRE_OCR=1`).
 
 ### Status at v0.0.1 (2026-12-08, first public release)
 
@@ -387,10 +393,8 @@ alternative OCR engine, winget manifest.
    (`Filtering/DefaultBlacklist.cs`). Confirmed by the user; v0.2.0 added the Outlook stores (user request).
 2. ~~Image decoding library~~: resolved, WIC (built into Windows).
 6. Whether to search inside `.zip` archives (read-only, in memory). v0.0.1 reports them as not searched.
-3. ~~OCR integration~~: resolved, Windows OCR (docs/decisions.md). Open: optional second engine using a Tesseract
-   the user installs themselves (`winget install UB-Mannheim.TesseractOCR`, per-user, no admin). Not bundled,
-   so no redistribution/GPL issue; must stay optional (R6: no prerequisites).
-4. Whether `.pst`/`.ost` search is in scope (user wants email search; v0.2.0 covers saved .msg/.eml).
+3. ~~OCR integration~~: resolved. Windows OCR default + optional user-installed Tesseract (v0.3.0, docs/decisions.md).
+4. `.pst`/`.ost` search: deferred by the user, tracked in GitHub issue #1.
 5. App name capitalisation and icon.
 
 ## GitHub-side tasks (the user does these; Claude must not, unless asked)

@@ -30,6 +30,9 @@ internal static class Program
           --no-ocr                 Do not read text in pictures and scanned PDF pages.
           --fast-ocr               One OCR pass per picture (skip the extra passes for faint,
                                    small or sideways text).
+          --no-tesseract           Do not use Tesseract OCR even if it is installed.
+          --tesseract <path>       tesseract.exe (or its folder) to use instead of the one found.
+          --tesseract-lang <l>     Tesseract languages, for example eng+deu (default: eng).
           --workers <n>            Parallel workers (default: one per logical processor).
           --profile <file>         Load settings saved by the SuperSearch window (or written by hand).
           --help                   Show this help.
@@ -217,6 +220,15 @@ internal static class Program
                 case "--no-ocr":
                     settings.OcrEnabled = false;
                     break;
+                case "--no-tesseract":
+                    settings.UseTesseract = false;
+                    break;
+                case "--tesseract":
+                    settings.TesseractPath = Value();
+                    break;
+                case "--tesseract-lang":
+                    settings.TesseractLanguages = Value();
+                    break;
                 case "--fast-ocr":
                     settings.OcrThorough = false;
                     break;
@@ -255,7 +267,7 @@ internal static class Program
             AlsoExclude = [SettingsStore.Folder],
             AllHits = settings.AllHits,
             MatchFileNames = settings.MatchFileNames,
-            Ocr = settings.OcrEnabled ? new OcrSettings { Thorough = settings.OcrThorough } : null,
+            Ocr = settings.OcrEnabled ? settings.ToOcrSettings() : null,
             Workers = settings.Workers,
             MaxFileBytes = settings.MaxFileMegabytes * 1024L * 1024,
         };

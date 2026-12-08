@@ -13,6 +13,21 @@ or [all versions](https://github.com/Nat-As/SuperSearch/releases).
 Requirements: Windows 10 or 11 (64-bit). SuperSearch is standalone: there is no installer, nothing else to
 install, and it never needs administrator rights.
 
+### Optional dependency: Tesseract OCR
+
+SuperSearch reads text in pictures with the OCR built into Windows. If you also install
+[Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki), SuperSearch finds it automatically and uses it
+as a second reader for pictures where Windows OCR found nothing. Tesseract is better at faint, noisy or badly
+compressed scans. To install it for your user account (no administrator rights needed), run this in a terminal,
+then restart SuperSearch:
+
+```powershell
+winget install UB-Mannheim.TesseractOCR
+```
+
+SuperSearch works without it. Searches that include many pictures take a little longer with it. You can switch
+it off under **More options**.
+
 ## What it does
 
 Find every file that contains a word or phrase: in Word, Excel, PowerPoint, PDF, text and
@@ -116,6 +131,9 @@ It uses the text recognition built into Windows, so there is nothing extra to in
 OCR language is installed, open **Settings > Time & language > Language & region**, add or open your language
 and choose **Optical character recognition**, then restart SuperSearch.
 
+If [Tesseract](#optional-dependency-tesseract-ocr) is installed, pictures where Windows OCR found nothing are
+also read by Tesseract. Its matches end in **(Tesseract OCR)**.
+
 **Try harder on faint, small or sideways text** reads a picture again (turned, with more contrast, and
 enlarged) when nothing was found in it the first time. This finds more, but searching many photos takes longer.
 Untick it in **More options** for speed.
@@ -171,7 +189,9 @@ The zip also contains `SuperSearch.Cli.exe` for scripts and scheduled tasks:
 ```
 
 Run `.\SuperSearch.Cli.exe --help` for all options. It uses the same blacklist defaults as the window, and reads
-text in pictures unless you add `--no-ocr` (or `--fast-ocr` for a single pass per picture).
+text in pictures unless you add `--no-ocr` (or `--fast-ocr` for a single Windows OCR pass per picture). Use
+`--no-tesseract` to leave Tesseract out, `--tesseract <path>` to point at a particular `tesseract.exe`, and
+`--tesseract-lang eng+deu` for other installed Tesseract languages.
 
 ## Problems and ideas
 

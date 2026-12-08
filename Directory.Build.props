@@ -1,6 +1,6 @@
-<Project>
+﻿<Project>
   <PropertyGroup>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>SuperSearch</Product>
     <Authors>Nat-As</Authors>
     <Copyright>Copyright (c) 2026 James Andrews</Copyright>

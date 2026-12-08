@@ -45,8 +45,9 @@ public partial class MainWindow : Window
         FolderTree.ItemsSource = _tree;
         ActiveList.ItemsSource = _active;
         _timer.Tick += (_, _) => Refresh();
-        CheckOcr();
-        LoadSettings(startup.ScreenshotFolder is null ? SettingsStore.Load() : new AppSettings());
+        var initial = startup.ScreenshotFolder is null ? SettingsStore.Load() : new AppSettings();
+        CheckOcr(initial);
+        LoadSettings(initial);
         if (startup.ScreenshotFolder is not null)
         {
             ApplyScreenshotSetup();
@@ -86,6 +87,9 @@ public partial class MainWindow : Window
         _loadedOcrEnabled = s.OcrEnabled;
         OcrBox.IsChecked = s.OcrEnabled && _ocrAvailable;
         OcrThoroughBox.IsChecked = s.OcrThorough;
+        TesseractBox.IsChecked = s.UseTesseract;
+        _tesseractPath = s.TesseractPath;
+        _tesseractLanguages = s.TesseractLanguages;
         OutputBox.Text = string.IsNullOrWhiteSpace(s.OutputFolder) ? AppSettings.DefaultOutputFolder : s.OutputFolder;
         SetBlacklist(s.Blacklist);
         _workers = s.Workers;
@@ -105,6 +109,9 @@ public partial class MainWindow : Window
         AllHits = AllHitsBox.IsChecked == true,
         OcrEnabled = OcrBox.IsChecked == true || !_ocrAvailable && _loadedOcrEnabled,
         OcrThorough = OcrThoroughBox.IsChecked == true,
+        UseTesseract = TesseractBox.IsChecked == true,
+        TesseractPath = _tesseractPath,
+        TesseractLanguages = _tesseractLanguages,
         Blacklist = _blacklist.Select(b => b.ToEntry()).ToList(),
         OutputFolder = OutputBox.Text.Trim(),
         Workers = _workers,
@@ -163,13 +170,24 @@ public partial class MainWindow : Window
 
     private bool _ocrAvailable = true;
     private bool _loadedOcrEnabled = true;
+    private string? _tesseractPath;
+    private string? _tesseractLanguages;
 
-    /// <summary>Finds out once whether Windows can read text in pictures, and says so under the checkbox.</summary>
-    private void CheckOcr()
+    /// <summary>Finds out once which OCR engines can run on this PC, and says so under the checkboxes.</summary>
+    private void CheckOcr(AppSettings s)
     {
-        var service = OcrService.TryCreate(new OcrSettings(), out var status);
+        var service = OcrService.TryCreate(s.ToOcrSettings() with { UseTesseract = true }, out var status);
         _ocrAvailable = service is not null;
-        OcrStatusText.Text = _ocrAvailable ? $"Uses the text recognition built into Windows ({service!.Language})." : status;
+        OcrStatusText.Text = service switch
+        {
+            null => status,
+            { UsesWindowsOcr: true, UsesTesseract: true } => $"Uses the text recognition built into Windows ({service.Language}), and Tesseract {service.TesseractVersion}.",
+            { UsesWindowsOcr: true } => $"Uses the text recognition built into Windows ({service.Language}).",
+            _ => $"Uses Tesseract {service.TesseractVersion} (Windows has no OCR language).",
+        };
+        TesseractStatusText.Text = service?.UsesTesseract == true
+            ? $"Tesseract {service.TesseractVersion} found."
+            : "Not installed (optional). To add it, run:  winget install UB-Mannheim.TesseractOCR  then restart SuperSearch.";
         if (!_ocrAvailable)
         {
             OcrBox.IsChecked = false;
@@ -184,6 +202,7 @@ public partial class MainWindow : Window
         if (OcrThoroughBox is not null)
         {
             OcrThoroughBox.IsEnabled = OcrBox.IsChecked == true;
+            TesseractBox.IsEnabled = OcrBox.IsChecked == true;
         }
     }
 
@@ -292,7 +311,7 @@ public partial class MainWindow : Window
             AlsoExclude = [SettingsStore.Folder],
             AllHits = settings.AllHits,
             MatchFileNames = settings.MatchFileNames,
-            Ocr = OcrBox.IsChecked == true ? new OcrSettings { Thorough = settings.OcrThorough } : null,
+            Ocr = OcrBox.IsChecked == true ? settings.ToOcrSettings() : null,
             Workers = settings.Workers,
             MaxFileBytes = settings.MaxFileMegabytes * 1024L * 1024,
         };

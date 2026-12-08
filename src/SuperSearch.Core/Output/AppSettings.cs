@@ -38,6 +38,23 @@ public sealed class AppSettings
     /// <summary>Extra OCR passes for faint, small or sideways text in pictures where nothing was found.</summary>
     public bool OcrThorough { get; set; } = true;
 
+    /// <summary>Also use Tesseract (if installed) on pictures where Windows OCR found nothing.</summary>
+    public bool UseTesseract { get; set; } = true;
+
+    /// <summary>tesseract.exe or its folder; empty = find it automatically.</summary>
+    public string? TesseractPath { get; set; }
+
+    /// <summary>Tesseract languages such as "eng+deu"; empty = English if installed.</summary>
+    public string? TesseractLanguages { get; set; }
+
+    public Ocr.OcrSettings ToOcrSettings() => new()
+    {
+        Thorough = OcrThorough,
+        UseTesseract = UseTesseract,
+        TesseractPath = string.IsNullOrWhiteSpace(TesseractPath) ? null : TesseractPath,
+        TesseractLanguages = string.IsNullOrWhiteSpace(TesseractLanguages) ? null : TesseractLanguages,
+    };
+
     public List<BlacklistEntry> Blacklist { get; set; } = DefaultBlacklist.Rules.Select(r => new BlacklistEntry { Text = r }).ToList();
 
     public string OutputFolder { get; set; } = DefaultOutputFolder;

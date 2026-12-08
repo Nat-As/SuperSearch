@@ -56,6 +56,20 @@ jobs:
             "::warning::Windows OCR is not available on this runner; OCR tests will pass without checking."
           }
 
+      # Optional second OCR engine: install Tesseract on the build machine so its tests run.
+      # (Only for testing: SuperSearch never bundles Tesseract; users install it themselves if they want it.)
+      - name: Install Tesseract (optional engine, tests only)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          choco install tesseract --no-progress -y | Select-Object -Last 3
+          $exe = Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe'
+          if (Test-Path $exe) {
+            & $exe --version | Select-Object -First 1
+            Add-Content -Path $env:GITHUB_ENV -Value "SUPERSEARCH_REQUIRE_TESSERACT=1" -Encoding ascii
+          } else {
+            "::warning::Tesseract could not be installed; its tests will pass without checking."
+          }
       - name: Build
         run: dotnet build SuperSearch.slnx -c Release
 

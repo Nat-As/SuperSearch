@@ -2,6 +2,45 @@
 
 Short records of decisions that are easy to get wrong later. Newest first.
 
+## 2026-12-08: Tesseract as an optional second OCR engine (v0.3.0)
+
+**Decision.** If Tesseract is installed (per user via `winget install UB-Mannheim.TesseractOCR`, or for all
+users), SuperSearch finds it automatically and runs it on every picture where Windows OCR, including its extra
+passes, found nothing. Windows OCR stays the default and runs first. Tesseract is never bundled or downloaded by
+SuperSearch.
+
+**Why this is fine for licensing.** We don't redistribute Tesseract or its GPL `libjbig` dependency; the user
+installs it, and SuperSearch only starts the installed program as a separate process. The MIT release stays
+clean, and R6 holds because SuperSearch works fully without it.
+
+**Measured** on the same synthetic cases as the Windows OCR spike (terms found out of 4; Tesseract 5.4.0, `eng`,
+including process start):
+
+| Picture | Windows OCR first pass | Windows best extra pass | Tesseract |
+|---|---|---|---|
+| 300 DPI document | 4/4 | — | 4/4 (354 ms) |
+| 12 px screenshot text | 4/4 | — | 4/4 (167 ms) |
+| White text on dark blue | 4/4 | — | 3/4 (194 ms) |
+| Coloured slide | 4/4 | — | 4/4 (218 ms) |
+| Low-contrast grey text | 1/4 | 4/4 | 4/4 (169 ms) |
+| JPEG quality 20 | 2/4 | 4/4 | 4/4 (172 ms) |
+| 4% noise + 1.5° rotation | 2/4 | 2/4 | **3/4** (362 ms) |
+| 8 px text | 0/4 | 0/4 | 0/4 |
+
+The engines complement each other, so "Windows first, then Tesseract on misses" finds the most. The noisy scan
+is the case only Tesseract improves.
+
+**How.** Decoded pictures (the same grayscale image Windows OCR reads) are sent to `tesseract stdin stdout` as
+PGM on stdin. The stdin encoding must have **no byte-order mark**, or Tesseract treats the input as a list of
+file names. One single-threaded process per picture (`OMP_THREAD_LIMIT=1`) at below-normal priority, limited to
+one per logical processor, killed on timeout or when the search stops. Page segmentation mode 3: mode 1
+(orientation detection) took 20.2 s instead of 15.4 s on the demo tree and isn't needed, because the Windows
+rotation passes run first. Search order for `tesseract.exe`: the configured path, `%LOCALAPPDATA%\Programs\Tesseract-OCR`,
+`%ProgramFiles%\Tesseract-OCR`, `%ProgramFiles(x86)%\Tesseract-OCR`, then PATH (winget doesn't add it to PATH).
+
+**Cost.** On the 20,000-file demo tree with 205 pictures without matches: 6.4 s with Windows OCR only, 15.4 s
+with Tesseract as well. Users can switch it off (More options; CLI `--no-tesseract`).
+
 ## 2026-12-08: OCR uses the engines built into Windows (v0.1.0)
 
 **Decision.** Text in pictures is read with `Windows.Media.Ocr`. Scanned PDF pages and pictures on PDF pages are
@@ -14,12 +53,11 @@ Component (`Windows.Graphics.Imaging`). No OCR or PDF-rendering binaries are bun
   project as-is. Walking the import tables of `tesseract.exe` shows that `libtiff-6.dll` imports `libjbig-0.dll`,
   and JBIG-KIT is GPL. A clean build means building Tesseract and Leptonica from source (for example vcpkg,
   static, without JBIG) in CI, which is substantial work and adds ~30 MB.
-- *Speed.* Windows OCR read the spike's pictures in 6–150 ms each. Tesseract takes seconds per page at 300 DPI,
-  plus starting a process for each picture.
+- *Speed.* Windows OCR read the spike's pictures in 6–150 ms each. (Assumed at the time: Tesseract takes seconds
+  per page. Measured later: 170–360 ms per picture including process start, so speed alone was not a reason.)
 - *Standalone (R6).* Windows OCR is already on every Windows 10/11 PC that has an OCR language. It needs no
   install, no admin rights and no extra files.
-- *Not measured:* a head-to-head accuracy comparison with Tesseract. Running the downloaded Tesseract binary was
-  not permitted in the development session, so the decision rests on licensing, speed and the results below.
+- *Accuracy comparison:* measured later, with a user-installed Tesseract (see the v0.3.0 entry above).
 
 **Spike results** (synthetic images, terms found out of 4; "x2+stretch" = enlarged 2× after a contrast stretch):
 
