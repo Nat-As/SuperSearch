@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      # The repository uses SHA-256 object ids, which actions/checkout cannot fetch
+      # ("mismatched algorithms"), so check out with plain git.
+      - name: Check out
+        shell: pwsh
+        env:
+          REF: ${{ github.ref }}
+          TOKEN: ${{ github.token }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git init --object-format=sha256 .
+          git remote add origin $env:REPO_URL
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" -c protocol.version=2 fetch --depth=1 --no-tags origin "+${env:REF}:refs/remotes/origin/ci"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git checkout --detach refs/remotes/origin/ci
+          git log -1 --format='Checked out %H %s'
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build SuperSearch.slnx -c Release
+
+      - name: Test
+        run: dotnet test SuperSearch.slnx -c Release --no-build

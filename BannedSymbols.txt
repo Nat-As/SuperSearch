@@ -1,0 +1,44 @@
+T:System.IO.File;R1: use ReadOnlyFile.Open for scanned files; writes only in SuperSearch.Core.Output
+T:System.IO.Directory;R1: enumerate with DirectoryInfo; create folders only in SuperSearch.Core.Output
+T:System.IO.FileStream;R1: use ReadOnlyFile.Open (read-only, shares read/write/delete)
+T:System.IO.Compression.ZipFile;R1: never extract archives to disk; open ZipArchive over a read-only stream
+T:System.IO.Compression.ZipFileExtensions;R1: never extract archives to disk
+T:System.IO.MemoryMappedFiles.MemoryMappedFile;R1: memory-mapped files can write
+M:System.IO.Path.GetTempFileName;R1: creates a file
+M:System.IO.StreamWriter.#ctor(System.String);R1: writes a file by path
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean);R1: writes a file by path
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding);R1: writes a file by path
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding,System.Int32);R1: writes a file by path
+M:System.IO.StreamWriter.#ctor(System.String,System.IO.FileStreamOptions);R1: writes a file by path
+M:System.IO.StreamWriter.#ctor(System.String,System.Text.Encoding,System.IO.FileStreamOptions);R1: writes a file by path
+M:System.IO.StreamReader.#ctor(System.String);R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.Delete;R1: never delete
+M:System.IO.FileInfo.MoveTo(System.String);R1: never move
+M:System.IO.FileInfo.MoveTo(System.String,System.Boolean);R1: never move
+M:System.IO.FileInfo.CopyTo(System.String);R1: never copy
+M:System.IO.FileInfo.CopyTo(System.String,System.Boolean);R1: never copy
+M:System.IO.FileInfo.Replace(System.String,System.String);R1: never replace
+M:System.IO.FileInfo.Replace(System.String,System.String,System.Boolean);R1: never replace
+M:System.IO.FileInfo.Create;R1: never create
+M:System.IO.FileInfo.CreateText;R1: never create
+M:System.IO.FileInfo.AppendText;R1: never write
+M:System.IO.FileInfo.Open(System.IO.FileMode);R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.Open(System.IO.FileMode,System.IO.FileAccess);R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.Open(System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare);R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.Open(System.IO.FileStreamOptions);R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.OpenRead;R1: use ReadOnlyFile.Open (OpenRead blocks other writers)
+M:System.IO.FileInfo.OpenText;R1: use ReadOnlyFile.Open
+M:System.IO.FileInfo.OpenWrite;R1: never write
+M:System.IO.FileInfo.Encrypt;R1: never modify
+M:System.IO.FileInfo.Decrypt;R1: never modify
+M:System.IO.FileSystemInfo.Delete;R1: never delete
+M:System.IO.FileSystemInfo.CreateAsSymbolicLink(System.String);R1: never create
+M:System.IO.DirectoryInfo.Create;R1: create folders only in SuperSearch.Core.Output
+M:System.IO.DirectoryInfo.CreateSubdirectory(System.String);R1: never create
+M:System.IO.DirectoryInfo.Delete;R1: never delete
+M:System.IO.DirectoryInfo.Delete(System.Boolean);R1: never delete
+M:System.IO.DirectoryInfo.MoveTo(System.String);R1: never move
+P:System.IO.FileSystemInfo.LastWriteTime;R1: use LastWriteTimeUtc (read-only by convention); never set timestamps
+P:System.IO.FileSystemInfo.CreationTime;R1: never set timestamps
+P:System.IO.FileSystemInfo.LastAccessTime;R1: never set timestamps
+P:System.IO.FileInfo.IsReadOnly;R1: never change attributes

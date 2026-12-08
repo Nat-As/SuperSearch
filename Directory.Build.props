@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.0.1</Version>
+    <Product>SuperSearch</Product>
+    <Authors>Nat-As</Authors>
+    <Copyright>Copyright (c) 2026 James Andrews</Copyright>
+    <RepositoryUrl>https://github.com/Nat-As/SuperSearch</RepositoryUrl>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The repository uses SHA-256 object ids, which SourceLink rejects (it expects 40-char SHA-1). -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+
+  <!-- CLAUDE.md R1: shipping projects may not call file-writing APIs except through reviewed suppressions. -->
+  <ItemGroup Condition="'$(EnforceReadOnly)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+</Project>

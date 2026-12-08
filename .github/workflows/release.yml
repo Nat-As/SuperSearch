@@ -1,0 +1,57 @@
+name: Release
+
+# Push a tag such as v0.0.1 to build the portable zip and publish a GitHub release.
+# Release notes are read from docs/release-notes/<tag>.md, which must exist.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      # SHA-256 repository: see ci.yml for why this is plain git.
+      - name: Check out
+        shell: pwsh
+        env:
+          REF: ${{ github.ref }}
+          TOKEN: ${{ github.token }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git init --object-format=sha256 .
+          git remote add origin $env:REPO_URL
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" -c protocol.version=2 fetch --depth=1 --no-tags origin "+${env:REF}:refs/tags/release"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git checkout --detach refs/tags/release
+          git log -1 --format='Checked out %H %s'
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test SuperSearch.slnx -c Release
+
+      - name: Build portable zip
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./build/publish.ps1 -Version $env:TAG.TrimStart('v')
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $notes = "docs/release-notes/$env:TAG.md"
+          if (-not (Test-Path $notes)) { throw "Missing $notes" }
+          gh release create $env:TAG "artifacts/SuperSearch-$version-win-x64.zip" artifacts/SHA256SUMS.txt `
+            --repo $env:GITHUB_REPOSITORY --title "SuperSearch $version" --notes-file $notes --verify-tag
+          if ($LASTEXITCODE -ne 0) { exit 1 }

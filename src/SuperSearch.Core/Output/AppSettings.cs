@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SuperSearch.Core.Filtering;
+
+namespace SuperSearch.Core.Output;
+
+public sealed class BlacklistEntry
+{
+    public string Text { get; set; } = "";
+
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>Everything the user can set. Saved as JSON; also usable as a CLI profile.</summary>
+public sealed class AppSettings
+{
+    public int Version { get; set; } = 1;
+
+    public List<string> Folders { get; set; } = [];
+
+    /// <summary>One term per entry.</summary>
+    public List<string> Terms { get; set; } = [];
+
+    public bool MatchCase { get; set; }
+
+    public bool WholeWords { get; set; } = true;
+
+    public bool AllHits { get; set; }
+
+    public bool MatchFileNames { get; set; } = true;
+
+    public List<BlacklistEntry> Blacklist { get; set; } = DefaultBlacklist.Rules.Select(r => new BlacklistEntry { Text = r }).ToList();
+
+    public string OutputFolder { get; set; } = DefaultOutputFolder;
+
+    /// <summary>0 = automatic (one per logical processor).</summary>
+    public int Workers { get; set; }
+
+    public int MaxFileMegabytes { get; set; } = 2048;
+
+    [JsonIgnore]
+    public static string DefaultOutputFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SuperSearch");
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    public static AppSettings FromJson(string json) => JsonSerializer.Deserialize<AppSettings>(json, Json) ?? new AppSettings();
+
+    public string ToJson() => JsonSerializer.Serialize(this, Json);
+}
+
+/// <summary>
+/// Where settings live. Portable mode: a "SuperSearch.settings" folder next to the program (the
+/// release zip ships one), so settings travel with the program on a USB stick. Otherwise, or when
+/// that folder cannot be written without administrator rights (for example under Program Files),
+/// %APPDATA%\SuperSearch. SuperSearch never needs an install, admin rights or the registry.
+/// </summary>
+public static class SettingsStore
+{
+    public const string PortableFolderName = "SuperSearch.settings";
+
+    private static readonly Lazy<string> Resolved = new(() => ResolveFolder(
+        AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)));
+
+    public static string Folder => Resolved.Value;
+
+    internal static string ResolveFolder(string programFolder, string appData)
+    {
+        var portable = Path.Combine(programFolder, PortableFolderName);
+        return new DirectoryInfo(portable).Exists && OutputFiles.CanWriteTo(portable)
+            ? portable
+            : Path.Combine(appData, "SuperSearch");
+    }
+
+    public static string FilePath => Path.Combine(Folder, "settings.json");
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            var json = OutputFiles.ReadText(FilePath);
+            return json is null ? new AppSettings() : AppSettings.FromJson(json);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new AppSettings();
+        }
+    }
+
+    public static bool Save(AppSettings settings)
+    {
+        try
+        {
+            OutputFiles.CreateFolder(Folder);
+            return OutputFiles.WriteAtomic(FilePath, settings.ToJson());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}

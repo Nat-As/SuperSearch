@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SuperSearch.App/SuperSearch.App.csproj" />
+    <Project Path="src/SuperSearch.Cli/SuperSearch.Cli.csproj" />
+    <Project Path="src/SuperSearch.Core/SuperSearch.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SuperSearch.Core.Tests/SuperSearch.Core.Tests.csproj" />
+  </Folder>
+</Solution>
